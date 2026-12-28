@@ -2631,13 +2631,15 @@ class MainActivity : AppCompatActivity() {
             selectedSpaceFilter = "all"
         }
         val accentColor = ContextCompat.getColor(this, R.color.tb_accent)
+        val iconPx = dp(44)
+        val iconRadius = dp(13).toFloat()
+        // Calculate exact 5-column cell width so ALL 5 icons fit symmetrically with zero clipping on any screen
+        val fiveSlotWidth = ((resources.displayMetrics.widthPixels - dp(40)) / 5).coerceAtLeast(dp(56))
 
-        // Helper to build one elevated squircle app tile with crisp native brand icons
+        // Helper to build one airy squircle app tile with crisp native brand icons
         fun buildSpaceAppTile(
             site: QuickSite,
-            groupColor: Int,
-            cellWidthPx: Int,
-            endMarginPx: Int
+            cellWidthPx: Int
         ): LinearLayout {
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -2648,7 +2650,7 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(
                     cellWidthPx,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { marginEnd = endMarginPx }
+                )
                 setOnClickListener {
                     if (homeEditMode) {
                         showEditSiteDialog(site)
@@ -2660,21 +2662,20 @@ class MainActivity : AppCompatActivity() {
 
             val iconFrame = FrameLayout(this).apply {
                 clipToOutline = true
-                elevation = dp(2).toFloat()
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(16).toFloat()
+                    cornerRadius = iconRadius
                     setColor(FaviconLoader.brandColorFor(site.url.ifBlank { site.name }))
                     if (homeEditMode) {
                         setStroke(dp(2), accentColor, dp(4).toFloat(), dp(3).toFloat())
                     }
                 }
-                layoutParams = LinearLayout.LayoutParams(dp(50), dp(50))
+                layoutParams = LinearLayout.LayoutParams(iconPx, iconPx)
             }
 
             val letterFallback = TextView(this).apply {
                 text = site.name.trim().firstOrNull()?.uppercase() ?: "W"
-                textSize = 18f
+                textSize = 16f
                 gravity = Gravity.CENTER
                 setTextColor(Color.WHITE)
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -2686,7 +2687,7 @@ class MainActivity : AppCompatActivity() {
 
             val faviconView = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(dp(9), dp(9), dp(9), dp(9))
+                setPadding(dp(8), dp(8), dp(8), dp(8))
                 visibility = View.GONE
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
@@ -2706,7 +2707,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 iconFrame.background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(16).toFloat()
+                    cornerRadius = iconRadius
                     setColor(Color.parseColor(bgHex))
                     if (homeEditMode) {
                         setStroke(dp(2), accentColor, dp(4).toFloat(), dp(3).toFloat())
@@ -2720,28 +2721,28 @@ class MainActivity : AppCompatActivity() {
                 val (brandBmp, brandBg) = customBrand
                 iconFrame.background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(16).toFloat()
+                    cornerRadius = iconRadius
                     setColor(brandBg)
                     if (homeEditMode) {
                         setStroke(dp(2), accentColor, dp(4).toFloat(), dp(3).toFloat())
                     } else if (brandBg == Color.WHITE) {
-                        setStroke(dp(1), if (light) Color.parseColor("#140F172A") else Color.parseColor("#26FFFFFF"))
+                        setStroke(dp(1), if (light) Color.parseColor("#120F172A") else Color.parseColor("#1EFFFFFF"))
                     }
                 }
                 letterFallback.visibility = View.GONE
-                faviconView.setPadding(dp(7), dp(7), dp(7), dp(7))
+                faviconView.setPadding(dp(6), dp(6), dp(6), dp(6))
                 faviconView.setImageBitmap(brandBmp)
                 faviconView.visibility = View.VISIBLE
             } else {
                 FaviconLoader.loadInto(site.url, faviconView) {
                     iconFrame.background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
-                        cornerRadius = dp(16).toFloat()
+                        cornerRadius = iconRadius
                         setColor(Color.WHITE)
                         if (homeEditMode) {
                             setStroke(dp(2), accentColor, dp(4).toFloat(), dp(3).toFloat())
                         } else {
-                            setStroke(dp(1), if (light) Color.parseColor("#140F172A") else Color.parseColor("#26FFFFFF"))
+                            setStroke(dp(1), if (light) Color.parseColor("#120F172A") else Color.parseColor("#1EFFFFFF"))
                         }
                     }
                     letterFallback.visibility = View.GONE
@@ -2751,11 +2752,11 @@ class MainActivity : AppCompatActivity() {
 
             val label = TextView(this).apply {
                 text = site.name
-                textSize = 10.5f
+                textSize = 10f
                 gravity = Gravity.CENTER
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-                setTextColor(if (light) Color.parseColor("#18181B") else Color.parseColor("#E4E4E7"))
+                setTextColor(if (light) Color.parseColor("#27272A") else Color.parseColor("#D4D4D8"))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
@@ -2780,15 +2781,15 @@ class MainActivity : AppCompatActivity() {
                 addView(FrameLayout(this@MainActivity).apply {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
-                        cornerRadius = dp(16).toFloat()
-                        setColor(if (light) Color.parseColor("#0D0F172A") else Color.parseColor("#0EFFFFFF"))
-                        setStroke(dp(1), withAlpha(groupColor, 115), dp(4).toFloat(), dp(3).toFloat())
+                        cornerRadius = iconRadius
+                        setColor(Color.TRANSPARENT)
+                        setStroke(dp(1), withAlpha(groupColor, 110), dp(4).toFloat(), dp(3).toFloat())
                     }
-                    layoutParams = LinearLayout.LayoutParams(dp(50), dp(50))
+                    layoutParams = LinearLayout.LayoutParams(iconPx, iconPx)
                     addView(ImageView(this@MainActivity).apply {
                         setImageResource(R.drawable.ic_nav_plus)
-                        setColorFilter(uiTextSecondary())
-                        layoutParams = FrameLayout.LayoutParams(dp(20), dp(20)).apply {
+                        setColorFilter(uiTextMuted())
+                        layoutParams = FrameLayout.LayoutParams(dp(18), dp(18)).apply {
                             gravity = Gravity.CENTER
                         }
                     })
@@ -2796,7 +2797,7 @@ class MainActivity : AppCompatActivity() {
 
                 addView(TextView(this@MainActivity).apply {
                     text = "Add"
-                    textSize = 10.5f
+                    textSize = 10f
                     gravity = Gravity.CENTER
                     setTextColor(uiTextMuted())
                     layoutParams = LinearLayout.LayoutParams(
@@ -2807,117 +2808,28 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 1. Interactive Space Focus Switcher Rail
-        val railScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(12) }
-        }
-        val railStrip = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), dp(1), dp(2), dp(1))
-        }
-
-        fun makeRailSegment(
-            code: String,
-            labelText: String,
-            isSelected: Boolean,
-            segColor: Int,
-            onClick: () -> Unit
-        ): LinearLayout {
-            return LinearLayout(this).apply {
+        // Only show a slim back bar when zoomed into a single focused space
+        if (selectedSpaceFilter != "all") {
+            val backRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 isClickable = true
                 isFocusable = true
-                setPadding(dp(12), dp(7), dp(12), dp(7))
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(12).toFloat()
-                    setColor(
-                        when {
-                            isSelected -> segColor
-                            light -> Color.parseColor("#1209090B")
-                            else -> Color.parseColor("#17FFFFFF")
-                        }
-                    )
-                }
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { marginEnd = dp(7) }
-                setOnClickListener { onClick() }
-
-                addView(TextView(this@MainActivity).apply {
-                    text = code
-                    textSize = 10f
-                    setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
-                    setTextColor(
-                        when {
-                            isSelected && segColor == Color.WHITE -> Color.parseColor("#09090B")
-                            isSelected -> Color.parseColor("#E6FFFFFF")
-                            else -> uiTextMuted()
-                        }
-                    )
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { marginEnd = dp(5) }
-                })
-
-                addView(TextView(this@MainActivity).apply {
-                    text = labelText
-                    textSize = 11.5f
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    setTypeface(typeface, android.graphics.Typeface.BOLD)
-                    setTextColor(
-                        when {
-                            isSelected && segColor == Color.WHITE -> Color.parseColor("#09090B")
-                            isSelected -> Color.WHITE
-                            else -> uiTextPrimary()
-                        }
-                    )
-                })
-            }
-        }
-
-        railStrip.addView(
-            makeRailSegment(
-                code = groups.size.toString(),
-                labelText = "All",
-                isSelected = selectedSpaceFilter == "all",
-                segColor = if (light) Color.parseColor("#09090B") else Color.WHITE
-            ) {
-                selectedSpaceFilter = "all"
-                renderQuickSites()
-            }
-        )
-
-        groups.forEachIndexed { idx, grp ->
-            val gColor = parseGroupColor(grp.colorHex)
-            val isOtherGrp = grp.isOther || grp.id == "grp-other"
-            val code = if (isOtherGrp) "∞" else String.format("%02d", idx + 1)
-            railStrip.addView(
-                makeRailSegment(
-                    code = code,
-                    labelText = grp.name,
-                    isSelected = selectedSpaceFilter == grp.id,
-                    segColor = gColor
-                ) {
-                    selectedSpaceFilter = if (selectedSpaceFilter == grp.id) "all" else grp.id
+                setPadding(dp(4), dp(2), dp(8), dp(10))
+                setOnClickListener {
+                    selectedSpaceFilter = "all"
                     renderQuickSites()
                 }
-            )
+                addView(TextView(this@MainActivity).apply {
+                    text = "‹  All Spaces"
+                    textSize = 12.5f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    setTextColor(uiTextSecondary())
+                })
+            }
+            quickSitesContainer.addView(backRow)
         }
-        railScroll.addView(railStrip)
-        quickSitesContainer.addView(railScroll)
 
-        // 2. Sculptural Split-Header Space Deck Cards
         val visibleGroups = if (selectedSpaceFilter == "all") {
             groups
         } else {
@@ -2925,57 +2837,46 @@ class MainActivity : AppCompatActivity() {
         }
 
         for (group in visibleGroups) {
-            val originalIdx = groups.indexOfFirst { it.id == group.id }.coerceAtLeast(0)
-            val isOtherGrp = group.isOther || group.id == "grp-other"
             val isSpotlight = selectedSpaceFilter == group.id
             val groupColor = parseGroupColor(group.colorHex)
-            val spaceCode = if (isOtherGrp) "∞" else String.format("%02d", originalIdx + 1)
             val groupSites = sites.filter { s ->
                 s.groupId == group.id || (s.groupId.isBlank() && group.id == otherGroupId)
             }
 
+            // Single clean airy card — zero nested inner tray box, zero bulky badges
             val cardFillColor = when {
-                light && hasActiveWallpaper -> Color.parseColor("#E3FFFFFF")
+                light && hasActiveWallpaper -> Color.parseColor("#DCFFFFFF")
                 light -> Color.parseColor("#FFFFFF")
-                hasActiveWallpaper -> Color.parseColor("#CC10141E")
-                else -> Color.parseColor("#10141E")
+                hasActiveWallpaper -> Color.parseColor("#A610131B")
+                else -> Color.parseColor("#0D1017")
             }
 
-            val deckCard = LinearLayout(this).apply {
+            val spaceCard = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 clipToOutline = true
-                elevation = if (light) dp(3).toFloat() else dp(2).toFloat()
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(24).toFloat()
+                    cornerRadius = dp(20).toFloat()
                     setColor(cardFillColor)
                     setStroke(
                         dp(1),
-                        if (light) Color.parseColor("#1209090B") else Color.parseColor("#18FFFFFF")
+                        if (light) Color.parseColor("#0F09090B") else Color.parseColor("#14FFFFFF")
                     )
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(13) }
+                ).apply { bottomMargin = dp(12) }
             }
 
-            // Atmospheric tinted header band
-            val headerBand = LinearLayout(this).apply {
+            // Slim, quiet single-line header
+            val headerRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(14), dp(12), dp(12), dp(10))
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.TL_BR,
-                    intArrayOf(
-                        withAlpha(groupColor, if (light) 36 else 56),
-                        withAlpha(groupColor, if (light) 10 else 16),
-                        Color.TRANSPARENT
-                    )
-                )
+                setPadding(dp(14), dp(11), dp(10), dp(4))
             }
 
-            val headerIdentity = LinearLayout(this).apply {
+            val headerTap = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 isClickable = true
@@ -2987,115 +2888,71 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            val monogramBox = TextView(this).apply {
-                text = spaceCode
-                textSize = 12f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.TL_BR,
-                    intArrayOf(groupColor, withAlpha(groupColor, 200))
-                ).apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(13).toFloat()
+            val accentDot = View(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(groupColor)
                 }
-                layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply {
-                    marginEnd = dp(11)
+                layoutParams = LinearLayout.LayoutParams(dp(7), dp(7)).apply {
+                    marginEnd = dp(8)
                 }
             }
 
-            val titleStack = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-
-            titleStack.addView(TextView(this).apply {
+            val titleText = TextView(this).apply {
                 text = group.name
-                textSize = 15f
+                textSize = 13.5f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 setTextColor(uiTextPrimary())
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
-            })
+            }
 
-            val countLabel = if (groupSites.size == 1) "1 app" else "${groupSites.size} apps"
-            val modeLabel = if (isOtherGrp) "Shared web" else "Isolated login"
-            titleStack.addView(TextView(this).apply {
-                text = "$countLabel · $modeLabel"
-                textSize = 11f
-                maxLines = 1
+            val countText = TextView(this).apply {
+                text = "  ${groupSites.size}"
+                textSize = 11.5f
+                setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.NORMAL)
                 setTextColor(uiTextMuted())
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(1) }
-            })
+            }
 
-            headerIdentity.addView(monogramBox)
-            headerIdentity.addView(titleStack)
+            headerTap.addView(accentDot)
+            headerTap.addView(titleText)
+            headerTap.addView(countText)
 
             val quickAddBtn = ImageView(this).apply {
                 setImageResource(R.drawable.ic_nav_plus)
-                setColorFilter(uiTextSecondary())
-                setPadding(dp(7), dp(7), dp(7), dp(7))
+                setColorFilter(uiTextMuted())
+                setPadding(dp(6), dp(6), dp(6), dp(6))
                 isClickable = true
                 isFocusable = true
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(10).toFloat()
-                    setColor(if (light) Color.parseColor("#1009090B") else Color.parseColor("#1AFFFFFF"))
-                }
-                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply {
-                    marginEnd = dp(6)
-                }
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL }
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28))
                 setOnClickListener { showAddSiteDialog(preselectedGroupId = group.id) }
             }
 
-            val focusToggleBtn = TextView(this).apply {
-                text = if (isSpotlight) "‹ All" else "Open ›"
-                textSize = 11f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setTextColor(uiTextSecondary())
+            val expandChevron = TextView(this).apply {
+                text = if (isSpotlight) "×" else "›"
+                textSize = if (isSpotlight) 16f else 18f
                 gravity = Gravity.CENTER
-                setPadding(dp(10), dp(6), dp(10), dp(6))
+                setTextColor(uiTextMuted())
                 isClickable = true
                 isFocusable = true
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(10).toFloat()
-                    setColor(if (light) Color.parseColor("#1009090B") else Color.parseColor("#1AFFFFFF"))
-                }
+                layoutParams = LinearLayout.LayoutParams(dp(26), dp(28))
                 setOnClickListener {
                     selectedSpaceFilter = if (selectedSpaceFilter == group.id) "all" else group.id
                     renderQuickSites()
                 }
             }
 
-            headerBand.addView(headerIdentity)
-            headerBand.addView(quickAddBtn)
-            headerBand.addView(focusToggleBtn)
-
-            // Recessed app dock tray
-            val trayOuter = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(10), 0, dp(10), dp(10))
-            }
-            val trayWell = FrameLayout(this).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(18).toFloat()
-                    setColor(if (light) Color.parseColor("#0A09090B") else Color.parseColor("#0DFFFFFF"))
-                }
-                clipChildren = false
-                clipToPadding = false
-            }
+            headerRow.addView(headerTap)
+            headerRow.addView(quickAddBtn)
+            headerRow.addView(expandChevron)
+            spaceCard.addView(headerRow)
 
             if (isSpotlight) {
-                // Expanded 4-column grid when user focuses a single space
+                // Clean, spacious 4-column expanded grid when focused
                 val gridWrap = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(dp(8), dp(12), dp(8), dp(12))
+                    setPadding(dp(8), dp(8), dp(8), dp(14))
                 }
                 val entries: List<QuickSite?> = groupSites + listOf(null)
                 val rows = entries.chunked(4)
@@ -3106,7 +2963,7 @@ class MainActivity : AppCompatActivity() {
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
                             LinearLayout.LayoutParams.WRAP_CONTENT
-                        ).apply { if (rowIdx > 0) topMargin = dp(12) }
+                        ).apply { if (rowIdx > 0) topMargin = dp(14) }
                     }
                     for (col in 0 until 4) {
                         val slot = LinearLayout(this).apply {
@@ -3117,26 +2974,26 @@ class MainActivity : AppCompatActivity() {
                         if (col < rowItems.size) {
                             val item = rowItems[col]
                             if (item != null) {
-                                slot.addView(buildSpaceAppTile(item, groupColor, dp(68), 0))
+                                slot.addView(buildSpaceAppTile(item, fiveSlotWidth))
                             } else {
-                                slot.addView(buildAddSlotTile(group.id, groupColor, dp(68)))
+                                slot.addView(buildAddSlotTile(group.id, groupColor, fiveSlotWidth))
                             }
                         }
                         rowLine.addView(slot)
                     }
                     gridWrap.addView(rowLine)
                 }
-                trayWell.addView(gridWrap)
+                spaceCard.addView(gridWrap)
             } else {
-                // Horizontal swipeable row with hold-and-drag reorder preserved
+                // Edge-to-edge 5-icon swipeable row (zero clipping, hold-and-drag reorder preserved!)
                 val hScroll = HorizontalScrollView(this).apply {
                     isHorizontalScrollBarEnabled = false
                     overScrollMode = View.OVER_SCROLL_NEVER
                     clipChildren = false
                     clipToPadding = false
-                    layoutParams = FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.WRAP_CONTENT
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
                     )
                 }
 
@@ -3145,7 +3002,7 @@ class MainActivity : AppCompatActivity() {
                     gravity = Gravity.TOP
                     clipChildren = false
                     clipToPadding = false
-                    setPadding(dp(10), dp(10), dp(10), dp(10))
+                    setPadding(dp(6), dp(6), dp(6), dp(12))
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
@@ -3154,10 +3011,9 @@ class MainActivity : AppCompatActivity() {
 
                 val orderedSiteIds = groupSites.map { it.id }.toMutableList()
                 val appCells = mutableListOf<View>()
-                val slotStepPx = dp(72).toFloat()
 
                 groupSites.forEachIndexed { startIdx, site ->
-                    val cell = buildSpaceAppTile(site, groupColor, dp(68), dp(4))
+                    val cell = buildSpaceAppTile(site, fiveSlotWidth)
                     appCells.add(cell)
                     rowStrip.addView(cell)
 
@@ -3169,24 +3025,21 @@ class MainActivity : AppCompatActivity() {
                         hScroll = hScroll,
                         appCells = appCells,
                         orderedSiteIds = orderedSiteIds,
-                        slotStepPx = slotStepPx
+                        slotStepPx = fiveSlotWidth.toFloat()
                     )
                 }
 
-                rowStrip.addView(buildAddSlotTile(group.id, groupColor, dp(68)))
+                rowStrip.addView(buildAddSlotTile(group.id, groupColor, fiveSlotWidth))
 
                 hScroll.addView(rowStrip)
                 val savedScroll = groupScrollPositions[group.id] ?: 0
                 if (savedScroll > 0) {
                     hScroll.post { hScroll.scrollTo(savedScroll, 0) }
                 }
-                trayWell.addView(hScroll)
+                spaceCard.addView(hScroll)
             }
 
-            trayOuter.addView(trayWell)
-            deckCard.addView(headerBand)
-            deckCard.addView(trayOuter)
-            quickSitesContainer.addView(deckCard)
+            quickSitesContainer.addView(spaceCard)
         }
         if (store.showLiveCricket) {
             quickSitesContainer.addView(

@@ -1030,58 +1030,20 @@ export function MobileBrowserFrame({
                       </div>
                     ) : (
                       <>
-                        {/* Interactive Space Focus Switcher Rail */}
-                        <div className="no-scrollbar -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5">
+                        {selectedSpaceFilter !== 'all' && (
                           <button
                             type="button"
                             onClick={() => setSelectedSpaceFilter('all')}
-                            className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[11.5px] font-semibold whitespace-nowrap transition-all active:scale-95 ${
-                              selectedSpaceFilter === 'all'
-                                ? 'bg-zinc-900 text-white shadow-sm dark:bg-white dark:text-zinc-950'
-                                : 'bg-zinc-900/[0.05] text-zinc-600 hover:bg-zinc-900/[0.09] dark:bg-white/[0.06] dark:text-zinc-300 dark:hover:bg-white/[0.11]'
-                            }`}
+                            className="inline-flex items-center gap-1 px-1 text-[12px] font-semibold text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
                           >
-                            <span>All</span>
-                            <span className="font-mono text-[10px] opacity-70 tabular-nums">
-                              {accountGroups.length}
-                            </span>
+                            <ChevronRight className="h-3.5 w-3.5 rotate-180" />
+                            <span>All Spaces</span>
                           </button>
-                          {accountGroups.map((grp, idx) => {
-                            const isSelected = selectedSpaceFilter === grp.id;
-                            const isOtherGrp = grp.isOther || grp.id === 'grp-other';
-                            return (
-                              <button
-                                key={grp.id}
-                                type="button"
-                                onClick={() =>
-                                  setSelectedSpaceFilter((prev) => (prev === grp.id ? 'all' : grp.id))
-                                }
-                                style={
-                                  isSelected
-                                    ? {
-                                        backgroundColor: grp.color,
-                                        boxShadow: `0 6px 16px -6px ${grp.color}B3`,
-                                      }
-                                    : undefined
-                                }
-                                className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[11.5px] font-semibold whitespace-nowrap transition-all active:scale-95 ${
-                                  isSelected
-                                    ? 'text-white'
-                                    : 'bg-zinc-900/[0.05] text-zinc-700 hover:bg-zinc-900/[0.09] dark:bg-white/[0.06] dark:text-zinc-200 dark:hover:bg-white/[0.11]'
-                                }`}
-                              >
-                                <span className="font-mono text-[10px] font-bold opacity-80 tabular-nums">
-                                  {isOtherGrp ? '∞' : String(idx + 1).padStart(2, '0')}
-                                </span>
-                                <span className="max-w-[92px] truncate">{grp.name}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
+                        )}
 
                         {homeEditMode && (
-                          <div className="flex items-center justify-between rounded-xl bg-zinc-900/[0.04] px-3 py-2 text-[11px] font-medium text-zinc-600 dark:bg-white/[0.06] dark:text-zinc-300">
-                            <span>Edit mode · Tap any app to customize</span>
+                          <div className="flex items-center justify-between rounded-xl bg-zinc-900/[0.04] px-3 py-1.5 text-[11px] font-medium text-zinc-600 dark:bg-white/[0.06] dark:text-zinc-300">
+                            <span>Edit mode · Tap any app</span>
                             <button
                               type="button"
                               onClick={() => setHomeEditMode(false)}
@@ -1093,15 +1055,13 @@ export function MobileBrowserFrame({
                           </div>
                         )}
 
-                        {/* Sculptural Split-Header Space Deck Cards */}
+                        {/* Airy Single-Layer Space Cards (zero nested boxes, all 5 icons fit cleanly) */}
                         <div className="space-y-3">
                           {accountGroups
                             .filter(
                               (g) => selectedSpaceFilter === 'all' || g.id === selectedSpaceFilter
                             )
                             .map((group) => {
-                              const originalIdx = accountGroups.findIndex((g) => g.id === group.id);
-                              const isOtherGrp = group.isOther || group.id === 'grp-other';
                               const otherGroup = accountGroups.find(
                                 (g) => g.isOther || g.id === 'grp-other'
                               );
@@ -1112,24 +1072,14 @@ export function MobileBrowserFrame({
                                 return false;
                               });
                               const isSpotlight = selectedSpaceFilter === group.id;
-                              const spaceCode = isOtherGrp
-                                ? '∞'
-                                : String(originalIdx + 1).padStart(2, '0');
 
                               return (
                                 <section
                                   key={group.id}
-                                  className="overflow-hidden rounded-[24px] bg-white/90 shadow-[0_10px_28px_-14px_rgba(15,23,42,0.16)] ring-1 ring-zinc-900/[0.06] backdrop-blur-xl transition-all dark:bg-[#10141E]/90 dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.72)] dark:ring-white/[0.08]"
+                                  className="rounded-[20px] bg-white/90 ring-1 ring-zinc-900/[0.06] backdrop-blur-xl transition-all dark:bg-[#0D1017]/92 dark:ring-white/[0.07]"
                                 >
-                                  {/* Atmospheric Tinted Deck Header */}
-                                  <div
-                                    style={{
-                                      background: isDark
-                                        ? `linear-gradient(125deg, ${group.color}36 0%, ${group.color}12 52%, transparent 100%)`
-                                        : `linear-gradient(125deg, ${group.color}20 0%, ${group.color}0A 54%, transparent 100%)`,
-                                    }}
-                                    className="flex items-center justify-between gap-2.5 px-3.5 pb-2.5 pt-3"
-                                  >
+                                  {/* Slim Minimal Single-Line Header */}
+                                  <div className="flex items-center justify-between px-3.5 pb-1 pt-2.5">
                                     <button
                                       type="button"
                                       onClick={() =>
@@ -1137,38 +1087,27 @@ export function MobileBrowserFrame({
                                           prev === group.id ? 'all' : group.id
                                         )
                                       }
-                                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition-opacity active:opacity-80"
+                                      className="flex min-w-0 flex-1 items-center gap-2 text-left transition-opacity active:opacity-75"
                                     >
-                                      <div
-                                        style={{
-                                          background: `linear-gradient(145deg, ${group.color}, ${group.color}CC)`,
-                                          boxShadow: `0 6px 14px -6px ${group.color}B0`,
-                                        }}
-                                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px] font-mono text-[12px] font-bold text-white tabular-nums"
-                                      >
-                                        {spaceCode}
-                                      </div>
-                                      <div className="min-w-0 flex-1">
-                                        <div className="truncate font-display text-[14.5px] font-bold leading-tight tracking-tight text-zinc-950 dark:text-white">
-                                          {group.name}
-                                        </div>
-                                        <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px] font-medium text-zinc-500 dark:text-zinc-400">
-                                          <span className="tabular-nums">
-                                            {groupSites.length}{' '}
-                                            {groupSites.length === 1 ? 'app' : 'apps'}
-                                          </span>
-                                          <span aria-hidden="true">·</span>
-                                          <span>{isOtherGrp ? 'Shared web' : 'Isolated login'}</span>
-                                        </div>
-                                      </div>
+                                      <span
+                                        aria-hidden="true"
+                                        className="h-2 w-2 shrink-0 rounded-full"
+                                        style={{ backgroundColor: group.color }}
+                                      />
+                                      <span className="truncate font-display text-[13.5px] font-bold tracking-tight text-zinc-900 dark:text-white">
+                                        {group.name}
+                                      </span>
+                                      <span className="font-mono text-[11px] text-zinc-400 tabular-nums dark:text-zinc-500">
+                                        {groupSites.length}
+                                      </span>
                                     </button>
 
-                                    <div className="flex shrink-0 items-center gap-1">
+                                    <div className="flex shrink-0 items-center">
                                       <button
                                         type="button"
                                         onClick={() => openAddSiteForGroup(group.id)}
                                         aria-label={`Add app to ${group.name}`}
-                                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900/[0.06] text-zinc-700 transition-colors hover:bg-zinc-900/[0.11] dark:bg-white/[0.08] dark:text-zinc-200 dark:hover:bg-white/[0.16]"
+                                        className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-900/[0.06] hover:text-zinc-800 dark:hover:bg-white/[0.08] dark:hover:text-white"
                                       >
                                         <Plus className="h-3.5 w-3.5" />
                                       </button>
@@ -1179,94 +1118,87 @@ export function MobileBrowserFrame({
                                             prev === group.id ? 'all' : group.id
                                           )
                                         }
-                                        aria-label={
-                                          isSpotlight
-                                            ? `Show all spaces`
-                                            : `Focus ${group.name}`
-                                        }
-                                        className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-zinc-900/[0.06] px-2 text-[10.5px] font-semibold text-zinc-700 transition-colors hover:bg-zinc-900/[0.11] dark:bg-white/[0.08] dark:text-zinc-200 dark:hover:bg-white/[0.16]"
+                                        aria-label={isSpotlight ? 'Show all spaces' : `Focus ${group.name}`}
+                                        className="flex h-7 w-6 items-center justify-center rounded-full text-zinc-400 transition-colors hover:text-zinc-900 dark:hover:text-white"
                                       >
-                                        <span>{isSpotlight ? 'All' : 'Open'}</span>
-                                        <ChevronRight
-                                          className={`h-3 w-3 transition-transform ${
-                                            isSpotlight ? 'rotate-180' : ''
-                                          }`}
-                                        />
+                                        {isSpotlight ? (
+                                          <X className="h-3.5 w-3.5" />
+                                        ) : (
+                                          <ChevronRight className="h-4 w-4" />
+                                        )}
                                       </button>
                                     </div>
                                   </div>
 
-                                  {/* Recessed App Tray (Swipe row in All view, 4-col grid in Focus view) */}
-                                  <div className="px-2.5 pb-2.5">
-                                    <div
-                                      className={`rounded-[18px] bg-zinc-950/[0.03] px-2 py-2.5 dark:bg-white/[0.035] ${
-                                        isSpotlight
-                                          ? 'grid grid-cols-4 gap-x-1.5 gap-y-3.5'
-                                          : 'no-scrollbar flex flex-nowrap items-start gap-1.5 overflow-x-auto'
-                                      }`}
-                                    >
-                                      {groupSites.map((site) => (
-                                        <button
-                                          key={site.id}
-                                          type="button"
-                                          onClick={() => {
-                                            if (homeEditMode) {
-                                              setSelectedManageGroupId(group.id);
-                                              setEditingSiteId(site.id);
-                                              setEditSiteName(site.name);
-                                              setEditSiteUrl(site.url);
-                                              setEditSiteGroupId(site.groupId || group.id);
-                                              setSheet('manageHome');
-                                            } else {
-                                              onOpenQuickSite(site);
-                                            }
-                                          }}
-                                          className={`group flex flex-col items-center gap-1.5 rounded-xl p-0.5 transition-transform active:scale-95 ${
-                                            isSpotlight ? 'w-full min-w-0' : 'w-[60px] shrink-0'
-                                          }`}
-                                        >
-                                          <div
-                                            className={`relative rounded-[16px] transition-transform duration-150 group-hover:-translate-y-0.5 ${
-                                              homeEditMode ? 'ring-2 ring-dashed' : ''
-                                            }`}
-                                            style={
-                                              homeEditMode
-                                                ? { ['--tw-ring-color' as string]: config.accentColor }
-                                                : undefined
-                                            }
-                                          >
-                                            <SiteIcon
-                                              name={site.name}
-                                              url={site.url}
-                                              fallbackColor={site.accent}
-                                              className="h-[48px] w-[48px] rounded-[16px] shadow-[0_6px_14px_-6px_rgba(15,23,42,0.28)]"
-                                            />
-                                          </div>
-                                          <span className="w-full truncate text-center text-[10.5px] font-medium text-zinc-800 dark:text-zinc-200">
-                                            {site.name}
-                                          </span>
-                                        </button>
-                                      ))}
-
+                                  {/* Open 5-Column Icon Row (or 4-col grid when focused) */}
+                                  <div
+                                    className={
+                                      isSpotlight
+                                        ? 'grid grid-cols-4 gap-x-1 gap-y-3.5 px-2.5 pb-3.5 pt-2'
+                                        : 'no-scrollbar flex flex-nowrap items-start overflow-x-auto px-1.5 pb-3 pt-1.5'
+                                    }
+                                  >
+                                    {groupSites.map((site) => (
                                       <button
+                                        key={site.id}
                                         type="button"
-                                        onClick={() => openAddSiteForGroup(group.id)}
-                                        aria-label={`Add app to ${group.name}`}
-                                        className={`group flex flex-col items-center gap-1.5 rounded-xl p-0.5 transition-transform active:scale-95 ${
-                                          isSpotlight ? 'w-full min-w-0' : 'w-[60px] shrink-0'
+                                        onClick={() => {
+                                          if (homeEditMode) {
+                                            setSelectedManageGroupId(group.id);
+                                            setEditingSiteId(site.id);
+                                            setEditSiteName(site.name);
+                                            setEditSiteUrl(site.url);
+                                            setEditSiteGroupId(site.groupId || group.id);
+                                            setSheet('manageHome');
+                                          } else {
+                                            onOpenQuickSite(site);
+                                          }
+                                        }}
+                                        className={`group flex flex-col items-center gap-1.5 rounded-xl py-0.5 transition-transform active:scale-95 ${
+                                          isSpotlight ? 'w-full min-w-0' : 'w-1/5 min-w-[60px] shrink-0'
                                         }`}
                                       >
                                         <div
-                                          style={{ borderColor: `${group.color}66` }}
-                                          className="flex h-[48px] w-[48px] items-center justify-center rounded-[16px] border border-dashed bg-white/60 text-zinc-500 transition-colors group-hover:bg-white dark:bg-white/[0.04] dark:text-zinc-400 dark:group-hover:bg-white/[0.09] dark:group-hover:text-white"
+                                          className={`rounded-[13px] transition-transform duration-150 group-hover:-translate-y-0.5 ${
+                                            homeEditMode ? 'ring-2 ring-dashed' : ''
+                                          }`}
+                                          style={
+                                            homeEditMode
+                                              ? { ['--tw-ring-color' as string]: config.accentColor }
+                                              : undefined
+                                          }
                                         >
-                                          <Plus className="h-4.5 w-4.5" />
+                                          <SiteIcon
+                                            name={site.name}
+                                            url={site.url}
+                                            fallbackColor={site.accent}
+                                            className="h-[44px] w-[44px] rounded-[13px]"
+                                          />
                                         </div>
-                                        <span className="w-full truncate text-center text-[10.5px] font-medium text-zinc-500 dark:text-zinc-400">
-                                          Add
+                                        <span className="w-full truncate px-0.5 text-center text-[10px] font-medium text-zinc-700 dark:text-zinc-300">
+                                          {site.name}
                                         </span>
                                       </button>
-                                    </div>
+                                    ))}
+
+                                    <button
+                                      type="button"
+                                      onClick={() => openAddSiteForGroup(group.id)}
+                                      aria-label={`Add app to ${group.name}`}
+                                      className={`group flex flex-col items-center gap-1.5 rounded-xl py-0.5 transition-transform active:scale-95 ${
+                                        isSpotlight ? 'w-full min-w-0' : 'w-1/5 min-w-[60px] shrink-0'
+                                      }`}
+                                    >
+                                      <div
+                                        style={{ borderColor: `${group.color}66` }}
+                                        className="flex h-[44px] w-[44px] items-center justify-center rounded-[13px] border border-dashed text-zinc-400 transition-colors group-hover:text-zinc-700 dark:text-zinc-500 dark:group-hover:text-white"
+                                      >
+                                        <Plus className="h-4 w-4" />
+                                      </div>
+                                      <span className="w-full truncate text-center text-[10px] font-medium text-zinc-400 dark:text-zinc-500">
+                                        Add
+                                      </span>
+                                    </button>
                                   </div>
                                 </section>
                               );
