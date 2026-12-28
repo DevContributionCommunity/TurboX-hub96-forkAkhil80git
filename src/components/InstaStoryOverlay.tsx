@@ -87,21 +87,21 @@ const SAMPLE_ASSETS: MediaAsset[] = [
   {
     id: 'sample-hero',
     kind: 'photo',
-    src: '/src/assets/images/ryft_hero_banner_1798455941305.jpg',
-    name: 'Hero',
+    src: '/src/assets/images/infinity_hero_banner_1798486437295.jpg',
+    name: 'Infinity',
     aspect: 16 / 9,
   },
   {
     id: 'sample-engine',
     kind: 'photo',
-    src: '/src/assets/images/ryft_engine_visual_1798455942206.jpg',
-    name: 'Engine',
+    src: '/src/assets/images/infinity_hero_banner_1798486437295.jpg',
+    name: 'Layers',
     aspect: 16 / 9,
   },
   {
     id: 'sample-logo',
     kind: 'photo',
-    src: '/src/assets/images/ryft_logo_mark_1798455940894.jpg',
+    src: '/src/assets/images/infinity_logo_mark_1798486434850.jpg',
     name: 'Mark',
     aspect: 1,
   },
@@ -829,7 +829,7 @@ export function InstaStoryOverlay({ accentColor, onClose }: InstaStoryOverlayPro
         drawFrame(ctx, 1080, 1920, loadedImages);
         const a = document.createElement('a');
         a.href = canvas.toDataURL('image/jpeg', 0.95);
-        a.download = `Ryft_InstaStory_1080x1920_${Date.now()}.jpg`;
+        a.download = `Infinity_InstaStory_1080x1920_${Date.now()}.jpg`;
         a.click();
       }
       setExportProgress(null);
@@ -927,7 +927,7 @@ export function InstaStoryOverlay({ accentColor, onClose }: InstaStoryOverlayPro
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Ryft_InstaStory_${Math.round(durSec)}s_${Date.now()}.webm`;
+    a.download = `Infinity_InstaStory_${Math.round(durSec)}s_${Date.now()}.webm`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     flash(`Saved ${Math.round(durSec)}s Story Video!`);
@@ -1083,7 +1083,7 @@ export function InstaStoryOverlay({ accentColor, onClose }: InstaStoryOverlayPro
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
-            const raw = e.dataTransfer.getData('application/x-ryft-media');
+            const raw = e.dataTransfer.getData('application/x-infinity-media');
             if (!raw || !stageRef.current) return;
             try {
               const asset = JSON.parse(raw) as MediaAsset;
@@ -1626,7 +1626,7 @@ export function InstaStoryOverlay({ accentColor, onClose }: InstaStoryOverlayPro
                     key={asset.id}
                     type="button"
                     draggable
-                    onDragStart={(e) => e.dataTransfer.setData('application/x-ryft-media', JSON.stringify(asset))}
+                    onDragStart={(e) => e.dataTransfer.setData('application/x-infinity-media', JSON.stringify(asset))}
                     onClick={() =>
                       dropAssetOnCanvas(
                         asset,

@@ -1,4 +1,4 @@
-package com.turbobrowser.app
+package com.infinity.browser
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory

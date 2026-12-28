@@ -1,4 +1,4 @@
-package com.turbobrowser.app
+package com.infinity.browser
 
 import android.content.Context
 import android.util.Base64
@@ -49,7 +49,7 @@ data class MusicTrack(
 )
 
 class BrowserStore(context: Context) {
-    private val prefs = context.getSharedPreferences("turbobrowser_store", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("infinity_store", Context.MODE_PRIVATE)
 
     var searchEngineUrl: String
         get() = prefs.getString("search_engine", "https://www.google.com/search?q=") ?: "https://www.google.com/search?q="

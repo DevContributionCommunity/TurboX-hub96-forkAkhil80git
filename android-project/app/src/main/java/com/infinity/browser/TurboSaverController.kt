@@ -1,4 +1,4 @@
-package com.turbobrowser.app
+package com.infinity.browser
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -721,7 +721,7 @@ class TurboSaverController(
                 ).apply { bottomMargin = dp(8) }
             })
             infoCard.addView(TextView(activity).apply {
-                text = "• YouTube & Shorts — Full HD MP4 (with Audio) + MP3 / M4A\n• Instagram Reels, Posts & Stories — HD MP4 + Instant Audio\n• X / Twitter, TikTok (No Watermark), Facebook & Reddit\n• SoundCloud, Threads, Vimeo, Dailymotion, Pinterest & 1000+ sites\n\nTip: Tap Share → Ryft from any app to download instantly!"
+                text = "• YouTube & Shorts — Full HD MP4 (with Audio) + MP3 / M4A\n• Instagram Reels, Posts & Stories — HD MP4 + Instant Audio\n• X / Twitter, TikTok (No Watermark), Facebook & Reddit\n• SoundCloud, Threads, Vimeo, Dailymotion, Pinterest & 1000+ sites\n\nTip: Tap Share → Infinity from any app to download instantly!"
                 textSize = 12f
                 setLineSpacing(dp(3).toFloat(), 1f)
                 setTextColor(Color.parseColor("#CBD5E1"))

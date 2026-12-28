@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Download } from 'lucide-react';
 import type { StudioView } from '../types/browser';
 
-const RYFT_LOGO_SRC = '/src/assets/images/ryft_logo_mark_1798455940894.jpg';
+const INFINITY_LOGO_SRC = '/src/assets/images/infinity_logo_mark_1798486434850.jpg';
 
 interface HeaderProps {
   appName: string;
@@ -29,7 +29,7 @@ export function Header({
   isExporting,
 }: HeaderProps) {
   const [logoFailed, setLogoFailed] = useState(false);
-  const displayName = appName.trim() || 'Ryft';
+  const displayName = appName.trim() || 'Infinity';
 
   return (
     <header className="sticky top-0 z-40 h-16 border-b border-zinc-200/80 bg-[#F5F5F7]/80 backdrop-blur-2xl dark:border-white/[0.06] dark:bg-[#050507]/80">
@@ -43,18 +43,18 @@ export function Header({
           <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-[10px] ring-1 ring-black/10 dark:ring-white/15 bg-[#07080B] shrink-0">
             {!logoFailed ? (
               <img
-                src={RYFT_LOGO_SRC}
+                src={INFINITY_LOGO_SRC}
                 alt={`${displayName} logo`}
                 referrerPolicy="no-referrer"
                 onError={() => setLogoFailed(true)}
-                className="h-full w-full scale-[1.18] object-cover"
+                className="h-full w-full scale-[1.08] object-cover"
               />
             ) : (
               <span
                 className="font-display text-sm font-extrabold text-white"
                 style={{ color: accentColor }}
               >
-                {displayName[0]?.toUpperCase() || 'R'}
+                {displayName[0]?.toUpperCase() || 'I'}
               </span>
             )}
           </span>

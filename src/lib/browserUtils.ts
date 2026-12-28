@@ -85,8 +85,8 @@ export const GROUP_COLOR_SWATCHES = [
 ];
 
 export const DEFAULT_CONFIG: BrowserConfig = {
-  appName: 'Ryft',
-  packageId: 'com.ryft.browser',
+  appName: 'Infinity',
+  packageId: 'com.infinity.browser',
   accentColor: '#FF4D2A',
   searchEngine: 'google',
   adBlockEnabled: true,
@@ -403,8 +403,8 @@ export function formatShortTime(ts: number): string {
 
 export function sanitizePackageId(pkg: string): string {
   const clean = pkg.toLowerCase().replace(/[^a-z0-9.]/g, '');
-  if (!clean.includes('.')) return 'com.ryft.browser';
-  return clean.replace(/\.{2,}/g, '.').replace(/^\.+|\.+$/g, '') || 'com.ryft.browser';
+  if (!clean.includes('.')) return 'com.infinity.browser';
+  return clean.replace(/\.{2,}/g, '.').replace(/^\.+|\.+$/g, '') || 'com.infinity.browser';
 }
 
 export function makeId(prefix: string): string {

@@ -1,4 +1,4 @@
-package com.turbobrowser.app
+package com.infinity.browser
 
 import android.Manifest
 import android.app.Activity

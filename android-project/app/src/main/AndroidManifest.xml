@@ -36,7 +36,7 @@
         android:roundIcon="@drawable/ic_launcher_turbo"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.TurboBrowser"
+        android:theme="@style/Theme.Infinity"
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true"
         android:extractNativeLibs="true"
@@ -54,7 +54,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Register TurboBrowser to handle HTTP/HTTPS links optionally -->
+            <!-- Register Infinity to handle HTTP/HTTPS links optionally -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

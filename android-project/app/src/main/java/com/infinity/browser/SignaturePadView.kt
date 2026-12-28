@@ -1,4 +1,4 @@
-package com.turbobrowser.app
+package com.infinity.browser
 
 import android.annotation.SuppressLint
 import android.content.Context

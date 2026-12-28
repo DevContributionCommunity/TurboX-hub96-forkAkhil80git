@@ -1,4 +1,4 @@
-package com.turbobrowser.app
+package com.infinity.browser
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -40,7 +40,7 @@ import java.io.ByteArrayInputStream
 import kotlin.random.Random
 
 /**
- * Built-in Spotify-style YouTube Music app overlay inside TurboBrowser.
+ * Built-in Spotify-style YouTube Music app overlay inside Infinity.
  * - Top Nav strictly contains 3 items: Search, Likes (with live count), and Feed.
  * - Pulls real live YouTube music data with zero API key needed.
  * - Plays pure ad-free background audio via a dedicated headless Chromium WebView
@@ -183,7 +183,7 @@ class YouTubeMusicPlayerController(
     private lateinit var npRepeatOneBadge: TextView
     private lateinit var npStatusPill: TextView
 
-    // Floating Mini-Player (outside overlay, above TurboBrowser bottom dock)
+    // Floating Mini-Player (outside overlay, above Infinity bottom dock)
     private var extMiniBuilt = false
     private lateinit var extProgress: ProgressBar
     private lateinit var extThumb: ImageView

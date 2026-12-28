@@ -16,7 +16,7 @@ import proguardRaw from '../../android-project/app/proguard-rules.pro?raw';
 
 // Dynamically bundle EVERY Kotlin source file, drawable XML, and wallpaper image from android-project/
 const kotlinModules = import.meta.glob<string>(
-  '../../android-project/app/src/main/java/com/turbobrowser/app/*.kt',
+  '../../android-project/app/src/main/java/com/infinity/browser/*.kt',
   { query: '?raw', import: 'default', eager: true }
 );
 
@@ -65,6 +65,7 @@ function escapeKotlinString(value: string): string {
 
 function applyPackage(source: string, pkg: string): string {
   return source
+    .replaceAll('com.infinity.browser', pkg)
     .replaceAll('com.turbobrowser.app', pkg)
     .replaceAll('com.turbobrowser.v3', pkg)
     .replaceAll('com.ryft.browser', pkg);
@@ -79,8 +80,8 @@ export function generateAndroidProjectFiles(
   sites: QuickSite[],
   groups: AccountGroup[] = DEFAULT_ACCOUNT_GROUPS
 ): GeneratedFile[] {
-  const appName = config.appName.trim() || 'Ryft';
-  const safeSlug = appName.replace(/[^a-zA-Z0-9_-]/g, '') || 'Ryft';
+  const appName = config.appName.trim() || 'Infinity';
+  const safeSlug = appName.replace(/[^a-zA-Z0-9_-]/g, '') || 'Infinity';
   const pkg = sanitizePackageId(config.packageId);
   const pkgPath = pkg.replace(/\./g, '/');
   const accent = /^#[0-9A-Fa-f]{6}$/.test(config.accentColor) ? config.accentColor : '#FF4D2A';
@@ -103,32 +104,16 @@ export function generateAndroidProjectFiles(
     .join(',\n');
 
   const workflowYaml = workflowRaw
+    .replaceAll('Build Infinity APK', `Build ${appName} APK`)
+    .replaceAll('Upload Infinity v1.0 APK', `Upload ${appName} v1.0 APK`)
+    .replaceAll('Infinity-v1.0-apk', `${safeSlug}-v1.0-apk`)
+    .replaceAll('Infinity-v1.0-NEW.apk', `${safeSlug}-v1.0-NEW.apk`)
     .replaceAll('Build Ryft APK', `Build ${appName} APK`)
-    .replaceAll('Upload Ryft v4.7 APK', `Upload ${appName} v4.7 APK`)
-    .replaceAll('Ryft-v4.7-apk', `${safeSlug}-v4.7-apk`)
-    .replaceAll('Ryft-v4.7-NEW.apk', `${safeSlug}-v4.7-NEW.apk`)
-    .replaceAll('Upload Ryft v4.5 APK', `Upload ${appName} v4.6 APK`)
-    .replaceAll('Ryft-v4.5-apk', `${safeSlug}-v4.6-apk`)
-    .replaceAll('Ryft-v4.5-NEW.apk', `${safeSlug}-v4.6-NEW.apk`)
-    .replaceAll('Upload Ryft v4.4 APK', `Upload ${appName} v4.6 APK`)
-    .replaceAll('Ryft-v4.4-apk', `${safeSlug}-v4.6-apk`)
-    .replaceAll('Ryft-v4.4-NEW.apk', `${safeSlug}-v4.6-NEW.apk`)
-    .replaceAll('Upload Ryft v4.3 APK', `Upload ${appName} v4.6 APK`)
-    .replaceAll('Ryft-v4.3-apk', `${safeSlug}-v4.6-apk`)
-    .replaceAll('Ryft-v4.3-NEW.apk', `${safeSlug}-v4.6-NEW.apk`)
-    .replaceAll('Upload Ryft v4.2 APK', `Upload ${appName} v4.6 APK`)
-    .replaceAll('Ryft-v4.2-apk', `${safeSlug}-v4.6-apk`)
-    .replaceAll('Ryft-v4.2-NEW.apk', `${safeSlug}-v4.6-NEW.apk`)
-    .replaceAll('Upload Ryft v4.1 APK', `Upload ${appName} v4.6 APK`)
-    .replaceAll('Ryft-v4.1-apk', `${safeSlug}-v4.6-apk`)
-    .replaceAll('Ryft-v4.1-NEW.apk', `${safeSlug}-v4.6-NEW.apk`)
-    .replaceAll('Upload Ryft v4.0 APK', `Upload ${appName} v4.6 APK`)
-    .replaceAll('Ryft-v4.0-apk', `${safeSlug}-v4.6-apk`)
-    .replaceAll('Ryft-v4.0-NEW.apk', `${safeSlug}-v4.6-NEW.apk`)
+    .replaceAll('Upload Ryft v4.7 APK', `Upload ${appName} v1.0 APK`)
+    .replaceAll('Ryft-v4.7-apk', `${safeSlug}-v1.0-apk`)
+    .replaceAll('Ryft-v4.7-NEW.apk', `${safeSlug}-v1.0-NEW.apk`)
     .replaceAll('Build TurboBrowser APK', `Build ${appName} APK`)
-    .replaceAll('Upload TurboBrowser APK', `Upload ${appName} APK`)
-    .replaceAll('TurboBrowser-v3.5-apk', `${safeSlug}-v4.6-apk`)
-    .replaceAll('TurboBrowser-v3.5-NEW.apk', `${safeSlug}-v4.6-NEW.apk`);
+    .replaceAll('Upload TurboBrowser APK', `Upload ${appName} APK`);
 
   const kotlinFiles: GeneratedFile[] = Object.entries(kotlinModules)
     .sort(([a], [b]) => {
@@ -347,8 +332,8 @@ export async function downloadAndroidProjectZip(
   );
 
   const blob = await zip.generateAsync({ type: 'blob' });
-  const safeName = (config.appName.trim() || 'Ryft').replace(/[^a-zA-Z0-9_-]/g, '');
-  const filename = `${safeName || 'Ryft'}-android-apk-project.zip`;
+  const safeName = (config.appName.trim() || 'Infinity').replace(/[^a-zA-Z0-9_-]/g, '');
+  const filename = `${safeName || 'Infinity'}-android-apk-project.zip`;
 
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');

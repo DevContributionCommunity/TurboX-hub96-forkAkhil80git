@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Ryft</string>
+    <string name="app_name">Infinity</string>
     <string name="url_hint">Search or type website URL</string>
     <string name="home_title">Quick Sites</string>
     <string name="add_site">Add Site</string>

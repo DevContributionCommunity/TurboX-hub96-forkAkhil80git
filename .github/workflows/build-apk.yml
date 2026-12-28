@@ -1,14 +1,22 @@
-name: Build Ryft APK
+name: Build Infinity APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: ["**"]
+  pull_request:
+    branches: ["main", "master"]
   workflow_dispatch:
+
+concurrency:
+  group: infinity-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -24,14 +32,14 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Verify Ryft v4.7 Source
+      - name: Verify Infinity v1.0 Source
         run: |
-          grep -E "applicationId|versionCode|versionName|aria2c" android-project/app/build.gradle.kts
+          grep -E "namespace|applicationId|versionCode|versionName|aria2c" android-project/app/build.gradle.kts
           cat android-project/app/src/main/res/values/strings.xml
           grep -n "READ_MEDIA_AUDIO" android-project/app/src/main/AndroidManifest.xml
-          grep -n "PickMultipleVisualMedia\|LiveCricketWidget\|REQUEST_READ_AUDIO" android-project/app/src/main/java/com/turbobrowser/app/MainActivity.kt
-          grep -n "openStoryMusicPicker\|confirmResetForNextStory\|downloadAndAttachOnlineTrack" android-project/app/src/main/java/com/turbobrowser/app/InstaStoryController.kt
-          ls -lh android-project/app/src/main/java/com/turbobrowser/app/InstaStoryMusicUi.kt android-project/app/src/main/java/com/turbobrowser/app/LiveCricketWidget.kt android-project/app/src/main/java/com/turbobrowser/app/InstaStoryGpuExporter.kt
+          grep -n "PickMultipleVisualMedia\|LiveCricketWidget\|REQUEST_READ_AUDIO" android-project/app/src/main/java/com/infinity/browser/MainActivity.kt
+          grep -n "openStoryMusicPicker\|confirmResetForNextStory\|downloadAndAttachOnlineTrack" android-project/app/src/main/java/com/infinity/browser/InstaStoryController.kt
+          ls -lh android-project/app/src/main/java/com/infinity/browser/InstaStoryMusicUi.kt android-project/app/src/main/java/com/infinity/browser/LiveCricketWidget.kt android-project/app/src/main/java/com/infinity/browser/InstaStoryGpuExporter.kt
           ls -lh android-project/app/src/main/res/drawable-nodpi/
 
       - name: Build Debug APK
@@ -49,14 +57,14 @@ jobs:
             exit 1
           fi
 
-      - name: Rename APK to Ryft-v4.7-NEW.apk
+      - name: Rename APK to Infinity-v1.0-NEW.apk
         run: |
-          cp android-project/app/build/outputs/apk/debug/app-debug.apk android-project/app/build/outputs/apk/debug/Ryft-v4.7-NEW.apk
-          ls -lh android-project/app/build/outputs/apk/debug/Ryft-v4.7-NEW.apk
+          cp android-project/app/build/outputs/apk/debug/app-debug.apk android-project/app/build/outputs/apk/debug/Infinity-v1.0-NEW.apk
+          ls -lh android-project/app/build/outputs/apk/debug/Infinity-v1.0-NEW.apk
 
-      - name: Upload Ryft v4.7 APK
+      - name: Upload Infinity v1.0 APK
         uses: actions/upload-artifact@v4
         with:
-          name: Ryft-v4.7-apk
-          path: android-project/app/build/outputs/apk/debug/Ryft-v4.7-NEW.apk
+          name: Infinity-v1.0-apk
+          path: android-project/app/build/outputs/apk/debug/Infinity-v1.0-NEW.apk
           retention-days: 30

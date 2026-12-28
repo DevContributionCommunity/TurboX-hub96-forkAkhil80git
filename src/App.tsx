@@ -29,11 +29,11 @@ import { QuickSitesManager } from './components/QuickSitesManager';
 import { ApkStudioPanel } from './components/ApkStudioPanel';
 import { GithubGuidePanel } from './components/GithubGuidePanel';
 
-const HERO_SHOWCASE_IMG = '/src/assets/images/ryft_hero_banner_1798455941305.jpg';
-const SPEED_LAYERS_IMG = '/src/assets/images/ryft_engine_visual_1798455942206.jpg';
+const HERO_SHOWCASE_IMG = '/src/assets/images/infinity_hero_banner_1798486437295.jpg';
+const SPEED_LAYERS_IMG = '/src/assets/images/infinity_hero_banner_1798486437295.jpg';
 
 const STORAGE_KEYS = {
-  config: 'ryft.config.v2',
+  config: 'infinity.config.v1',
   groups: 'turbobrowser.groups.v3',
   sites: 'turbobrowser.sites.v3',
   bookmarks: 'turbobrowser.bookmarks.v1',
@@ -684,7 +684,7 @@ export default function App() {
             {!heroImgFailed ? (
               <img
                 src={HERO_SHOWCASE_IMG}
-                alt={`${config.appName || 'Ryft'} titanium flagship smartphone`}
+                alt={`${config.appName || 'Infinity'} titanium flagship smartphone`}
                 referrerPolicy="no-referrer"
                 onError={() => setHeroImgFailed(true)}
                 className="absolute inset-0 h-full w-full object-cover object-center opacity-85"
@@ -719,7 +719,7 @@ export default function App() {
 
             <div className="relative z-10 mt-10">
               <h1 className="max-w-xl font-display text-[clamp(2.25rem,4.2vw,3.45rem)] font-extrabold leading-[1.01] tracking-[-0.045em] text-white [text-wrap:balance]">
-                {config.appName.trim() || 'Ryft'} — तेज़, स्मार्ट, अलग
+                {config.appName.trim() || 'Infinity'} — तेज़, स्मार्ट, अलग
               </h1>
               <p className="mt-3 max-w-lg text-[14px] leading-relaxed text-zinc-300">
                 लाइव फ़ोन में टैब, थीम और लॉक तुरंत चलाकर देखें। नीचे से रंग बदलते ही पूरा ऐप और Android APK अपडेट हो जाता है।
@@ -847,7 +847,7 @@ export default function App() {
             {!engineImgFailed ? (
               <img
                 src={SPEED_LAYERS_IMG}
-                alt="Parallel smoked obsidian glass layers representing Ryft multi-tab WebView engine"
+                alt="Parallel smoked obsidian glass layers representing Infinity multi-tab WebView engine"
                 referrerPolicy="no-referrer"
                 onError={() => setEngineImgFailed(true)}
                 className="absolute inset-0 h-full w-full object-cover object-center"

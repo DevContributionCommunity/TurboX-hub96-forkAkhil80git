@@ -74,7 +74,7 @@ export function ApkStudioPanel({
               type="text"
               value={config.appName}
               onChange={(e) => onUpdateConfig({ appName: e.target.value })}
-              placeholder="Ryft"
+              placeholder="Infinity"
               className="h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 text-sm font-medium text-zinc-950 outline-none transition-colors focus:border-zinc-900 dark:border-white/[0.1] dark:bg-[#050507] dark:text-white dark:focus:border-[#FF4D2A]/70"
             />
           </div>
@@ -88,7 +88,7 @@ export function ApkStudioPanel({
               type="text"
               value={config.packageId}
               onChange={(e) => onUpdateConfig({ packageId: e.target.value })}
-              placeholder="com.ryft.browser"
+              placeholder="com.infinity.browser"
               className="h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 font-mono text-xs text-zinc-950 outline-none transition-colors focus:border-zinc-900 dark:border-white/[0.1] dark:bg-[#050507] dark:text-white dark:focus:border-[#FF4D2A]/70"
             />
           </div>

@@ -63,7 +63,7 @@ import { SiteIcon } from './SiteIcon';
 import { PatternLockModal, type PatternLockMode } from './PatternLockModal';
 import { InstaStoryOverlay } from './InstaStoryOverlay';
 
-const LOGO_SRC = '/src/assets/images/ryft_logo_mark_1798455940894.jpg';
+const LOGO_SRC = '/src/assets/images/infinity_logo_mark_1798486434850.jpg';
 
 interface MobileBrowserFrameProps {
   config: BrowserConfig;
@@ -789,7 +789,7 @@ export function MobileBrowserFrame({
                   <h2 className={`mt-3 font-display text-[28px] font-extrabold leading-none tracking-[-0.05em] ${
                     hasWp ? (isDark ? 'text-white' : 'text-zinc-950') : 'text-zinc-950 dark:text-white'
                   }`}>
-                    {config.appName.trim() || 'Ryft'}
+                    {config.appName.trim() || 'Infinity'}
                   </h2>
                   <p className={`mt-1.5 text-[11px] font-medium tracking-wide ${
                     hasWp ? (isDark ? 'text-zinc-200/85' : 'text-zinc-800') : 'text-zinc-500 dark:text-zinc-400'
@@ -1616,7 +1616,7 @@ export function MobileBrowserFrame({
                             )}
                           </div>
                           <div className="font-display text-sm font-bold text-white">
-                            {config.appName.trim() || 'Ryft'}
+                            {config.appName.trim() || 'Infinity'}
                           </div>
                           <div className="mt-1 text-[11px] text-slate-400">
                             {tab.isIncognito ? 'Private session' : `${quickSites.length} Speed Dial sites`}
@@ -1943,7 +1943,7 @@ export function MobileBrowserFrame({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between px-1 pb-1.5">
                     <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-                      {config.appName.trim() || 'Ryft'} Settings
+                      {config.appName.trim() || 'Infinity'} Settings
                     </h3>
                     <button
                       type="button"

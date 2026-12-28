@@ -1,4 +1,4 @@
-package com.turbobrowser.app
+package com.infinity.browser
 
 import android.content.ContentValues
 import android.content.Context
@@ -513,7 +513,7 @@ object ExamStudioEngine {
     }
 
     /**
-     * Saves the final exam photo/signature directly into Pictures/TurboExamStudio/
+     * Saves the final exam photo/signature directly into Pictures/InfinityExamStudio/
      * so it shows immediately in Phone Gallery & exam form upload pickers!
      */
     fun saveToGallery(context: Context, prefix: String, output: CompressedOutput): String? {
@@ -525,7 +525,7 @@ object ExamStudioEngine {
                 val values = ContentValues().apply {
                     put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
                     put(MediaStore.Images.Media.MIME_TYPE, output.format.mime)
-                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/TurboExamStudio")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/InfinityExamStudio")
                     put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
                 val resolver = context.contentResolver
@@ -537,7 +537,7 @@ object ExamStudioEngine {
                 fileName
             } else {
                 @Suppress("DEPRECATION")
-                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "TurboExamStudio")
+                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "InfinityExamStudio")
                 if (!dir.exists()) dir.mkdirs()
                 val file = File(dir, fileName)
                 FileOutputStream(file).use { it.write(output.bytes) }

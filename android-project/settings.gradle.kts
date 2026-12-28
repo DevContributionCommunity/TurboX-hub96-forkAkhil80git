@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Ryft"
+rootProject.name = "Infinity"
 include(":app")

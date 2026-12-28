@@ -1,4 +1,4 @@
-package com.turbobrowser.app
+package com.infinity.browser
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -90,7 +90,7 @@ class BackgroundPlayService : Service() {
         try {
             if (wakeLock?.isHeld != true) {
                 val pm = getSystemService(POWER_SERVICE) as? PowerManager
-                wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TurboBrowser::BackgroundAudio")?.apply {
+                wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Infinity::BackgroundAudio")?.apply {
                     setReferenceCounted(false)
                     acquire(6 * 60 * 60 * 1000L) // Safe 6-hour max cap
                 }
@@ -106,7 +106,7 @@ class BackgroundPlayService : Service() {
                 } else {
                     WifiManager.WIFI_MODE_FULL_HIGH_PERF
                 }
-                wifiLock = wm?.createWifiLock(mode, "TurboBrowser::BackgroundAudioWifi")?.apply {
+                wifiLock = wm?.createWifiLock(mode, "Infinity::BackgroundAudioWifi")?.apply {
                     setReferenceCounted(false)
                     acquire()
                 }
@@ -157,7 +157,7 @@ class BackgroundPlayService : Service() {
             .setSmallIcon(if (isMusicMode) R.drawable.ic_youtube_music else R.drawable.ic_launcher_turbo)
             .setContentTitle(currentTitle)
             .setContentText(currentArtist)
-            .setSubText(if (isMusicMode) "Ryft Music" else null)
+            .setSubText(if (isMusicMode) "Infinity Music" else null)
             .setOngoing(currentIsPlaying)
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -212,12 +212,12 @@ class BackgroundPlayService : Service() {
     }
 
     companion object {
-        const val CHANNEL_ID = "turbobrowser_bg_audio"
+        const val CHANNEL_ID = "infinity_bg_audio"
         const val NOTIFICATION_ID = 1042
-        const val ACTION_PREV = "com.turbobrowser.app.ACTION_MEDIA_PREV"
-        const val ACTION_TOGGLE = "com.turbobrowser.app.ACTION_MEDIA_TOGGLE"
-        const val ACTION_NEXT = "com.turbobrowser.app.ACTION_MEDIA_NEXT"
-        const val ACTION_STOP = "com.turbobrowser.app.ACTION_STOP_BG"
+        const val ACTION_PREV = "com.infinity.browser.ACTION_MEDIA_PREV"
+        const val ACTION_TOGGLE = "com.infinity.browser.ACTION_MEDIA_TOGGLE"
+        const val ACTION_NEXT = "com.infinity.browser.ACTION_MEDIA_NEXT"
+        const val ACTION_STOP = "com.infinity.browser.ACTION_STOP_BG"
 
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_ARTIST = "extra_artist"

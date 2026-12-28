@@ -1,4 +1,4 @@
-package com.turbobrowser.app
+package com.infinity.browser
 
 import android.app.Activity
 import android.content.Context
@@ -30,7 +30,7 @@ import java.util.concurrent.Executors
  * - Photo tab: upload any image, set exact KB/MB (increase OR compress!), JPG/JPEG/PNG/WEBP, optional W×H px & Name/DOP strip.
  * - Sign tab: draw smooth live signature OR upload paper photo & auto-whiten background, exact KB/MB (increase OR compress!) & format.
  * - Presets tab: 1-tap specs for SSC, UPSC, Railway RRB, IBPS/SBI, NEET/JEE, Police, PAN & Certificates.
- * 100% offline inside TurboBrowser — saves straight to Pictures/TurboExamStudio/.
+ * 100% offline inside Infinity — saves straight to Pictures/InfinityExamStudio/.
  */
 class ExamStudioController(
     private val activity: Activity,

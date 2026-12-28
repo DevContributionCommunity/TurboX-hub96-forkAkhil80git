@@ -1,4 +1,4 @@
-package com.turbobrowser.app
+package com.infinity.browser
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -39,7 +39,7 @@ import androidx.core.content.ContextCompat
 
 /**
  * Monitors user-selected external apps (e.g. Instagram, WhatsApp) in foreground
- * and displays TurboBrowser's 3x3 Pattern Lock overlay when opened.
+ * and displays Infinity's 3x3 Pattern Lock overlay when opened.
  */
 class AppLockService : Service() {
 
@@ -147,7 +147,7 @@ class AppLockService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Keep protecting selected external apps even if TurboBrowser is swiped from Recents.
+        // Keep protecting selected external apps even if Infinity is swiped from Recents.
         super.onTaskRemoved(rootIntent)
     }
 
@@ -668,7 +668,7 @@ class AppLockService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "turbobrowser_applock"
+        private const val CHANNEL_ID = "infinity_applock"
         private const val NOTIFICATION_ID = 2042
         private const val POLL_INTERVAL_MS = 250L
         private const val JUST_UNLOCKED_GRACE_MS = 1_000L
@@ -679,8 +679,8 @@ class AppLockService : Service() {
         private const val EVENT_ACTIVITY_PAUSED = 2
         private const val EVENT_ACTIVITY_STOPPED = 23
         private const val EVENT_ACTIVITY_DESTROYED = 24
-        private const val ACTION_STOP = "com.turbobrowser.app.ACTION_STOP_APPLOCK"
-        private const val ACTION_LOCK_NOW = "com.turbobrowser.app.ACTION_LOCK_NOW"
+        private const val ACTION_STOP = "com.infinity.browser.ACTION_STOP_APPLOCK"
+        private const val ACTION_LOCK_NOW = "com.infinity.browser.ACTION_LOCK_NOW"
 
         fun lockAllNow(context: Context) {
             try {

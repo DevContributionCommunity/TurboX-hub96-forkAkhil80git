@@ -1,4 +1,4 @@
-package com.turbobrowser.app
+package com.infinity.browser
 
 import android.app.Activity
 import android.app.Dialog
@@ -158,7 +158,7 @@ class AppLockManagerDialog(
             setTextColor(textPrimary)
         })
         masterText.addView(TextView(activity).apply {
-            text = "Uses your same 3×3 Ryft pattern"
+            text = "Uses your same 3×3 Infinity pattern"
             textSize = 11.5f
             setTextColor(textSecondary)
         })

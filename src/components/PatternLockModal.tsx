@@ -166,7 +166,7 @@ export function PatternLockModal({
 
   const title =
     mode === 'UNLOCK'
-      ? 'Ryft Locked'
+      ? 'Infinity Locked'
       : mode === 'SET_PATTERN'
         ? 'Set Pattern Lock'
         : mode === 'CONFIRM_PATTERN'

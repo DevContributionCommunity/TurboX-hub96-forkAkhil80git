@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, Download } from 'lucide-react';
 
-const HERO_IMG_SRC = '/src/assets/images/ryft_hero_banner_1798455941305.jpg';
+const HERO_IMG_SRC = '/src/assets/images/infinity_hero_banner_1798486437295.jpg';
 
 interface GithubGuidePanelProps {
   appName: string;
@@ -29,7 +29,7 @@ const BUILD_STEPS = [
     id: 'step-3',
     title: '03. GitHub Actions में APK अपने आप बनेगी',
     detail:
-      'GitHub के Actions टैब पर क्लिक करें। "Build Ryft APK" लगभग 3–5 मिनट में Gradle से असली app-debug.apk तैयार कर देगा। PC पर Android Studio की ज़रूरत नहीं।',
+      'GitHub के Actions टैब पर क्लिक करें। "Build Infinity APK" push करते ही अपने आप शुरू हो जाएगा और 3–5 मिनट में Gradle से असली APK तैयार कर देगा। PC पर Android Studio की ज़रूरत नहीं।',
   },
   {
     id: 'step-4',
@@ -89,7 +89,7 @@ export function GithubGuidePanel({
                 {packageId} · {siteCount} bundled sites · Gradle Cloud Build
               </p>
               <h2 className="mt-1 font-display text-[clamp(1.6rem,2.8vw,2.2rem)] font-bold leading-[1.08] tracking-[-0.03em] text-white [text-wrap:balance]">
-                GitHub Actions → {appName || 'Ryft'} APK
+                GitHub Actions → {appName || 'Infinity'} APK
               </h2>
             </div>
             <button

@@ -180,7 +180,7 @@
                         android:paddingEnd="14dp"
                         android:paddingBottom="24dp">
 
-                        <!-- Ryft Next-Gen Centered Brand Hero -->
+                        <!-- Infinity Next-Gen Centered Brand Hero -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -217,7 +217,7 @@
                                 android:textSize="11.5sp" />
                         </LinearLayout>
 
-                        <!-- Next-Gen Ryft Bento Launcher / Account Rows -->
+                        <!-- Next-Gen Infinity Bento Launcher / Account Rows -->
                         <LinearLayout
                             android:id="@+id/quickSitesContainer"
                             android:layout_width="match_parent"
@@ -755,7 +755,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
                 android:letterSpacing="-0.02"
-                android:text="Ryft Locked"
+                android:text="Infinity Locked"
                 android:textColor="@color/tb_text_primary"
                 android:textSize="22sp"
                 android:textStyle="bold" />
@@ -776,7 +776,7 @@
                 android:layout_height="0dp"
                 android:layout_weight="1" />
 
-            <com.turbobrowser.app.PatternLockView
+            <com.infinity.browser.PatternLockView
                 android:id="@+id/patternLockView"
                 android:layout_width="292dp"
                 android:layout_height="292dp" />

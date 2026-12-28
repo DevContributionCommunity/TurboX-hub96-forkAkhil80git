@@ -1,4 +1,4 @@
-package com.turbobrowser.app
+package com.infinity.browser
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -3200,7 +3200,7 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Clean first-time Home Screen (NO account folders):
-     * Next-Gen Ryft Bento Home Launcher:
+     * Next-Gen Infinity Bento Home Launcher:
      * 1. Instant Command Search Bar trigger (focuses bottom omnibox)
      * 2. Featured Bento Duo Row (YT Music + Media Saver)
      * 3. Balanced 4-Column Quick Dock (InstaStory, Exam Studio, YouTube, Google, P2P Chat, Translate, Themes, Shield)
@@ -4760,7 +4760,7 @@ class MainActivity : AppCompatActivity() {
                 renderSettingsOverlayItems()
                 Toast.makeText(this, "Default Desktop Mode ${if (store.desktopMode) "ON" else "OFF"}", Toast.LENGTH_SHORT).show()
             },
-            Triple("App Lock (Pattern)", "Protect Ryft with 3×3 pattern", lockStatus) to {
+            Triple("App Lock (Pattern)", "Protect Infinity with 3×3 pattern", lockStatus) to {
                 closeSettingsOverlay()
                 handleAppLockMenuAction()
             },
