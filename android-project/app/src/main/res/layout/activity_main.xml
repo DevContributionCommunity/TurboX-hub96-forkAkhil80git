@@ -415,6 +415,28 @@
             android:paddingTop="14dp"
             android:paddingBottom="18dp">
 
+            <!-- Account Space Filter Rail (All vs individual account tabs) -->
+            <HorizontalScrollView
+                android:id="@+id/recentsSpaceRailScroll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:clipToPadding="false"
+                android:overScrollMode="never"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/recentsSpaceRail"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="4dp" />
+            </HorizontalScrollView>
+
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/recentsRecyclerView"
                 android:layout_width="match_parent"

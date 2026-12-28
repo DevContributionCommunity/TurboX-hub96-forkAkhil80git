@@ -87,6 +87,7 @@ class MainActivity : AppCompatActivity() {
     private var homeEditMode = false
     private var selectedSpaceFilter = "all"
     private val groupScrollPositions = mutableMapOf<String, Int>()
+    private var recentsTabIndices: List<Int> = emptyList()
     private lateinit var appWallpaperBg: ImageView
     private lateinit var appWallpaperScrim: View
     private var hasActiveWallpaper = false
@@ -132,6 +133,7 @@ class MainActivity : AppCompatActivity() {
     // Recent-Apps Style Horizontal Tab Carousel
     private lateinit var recentsOverlay: FrameLayout
     private lateinit var recentsRecyclerView: RecyclerView
+    private lateinit var recentsSpaceRail: LinearLayout
     private lateinit var recentsAdapter: RecentsCarouselAdapter
     private lateinit var recentsMiniStrip: RecyclerView
     private lateinit var recentsMiniAdapter: RecentsMiniStripAdapter
@@ -198,6 +200,7 @@ class MainActivity : AppCompatActivity() {
         if (!::tabManager.isInitialized) return@Runnable
         val (tabs, activeIdx) = tabManager.exportPersistableTabs()
         store.saveOpenTabs(tabs, activeIdx, flush = false)
+        store.lastSelectedSpaceId = selectedSpaceFilter
     }
     private var isRecentsOpen = false
     private var recentsLiveMode = false
@@ -303,6 +306,7 @@ class MainActivity : AppCompatActivity() {
         dockHoldProgress = findViewById(R.id.dockHoldProgress)
 
         recentsOverlay = findViewById(R.id.recentsOverlay)
+        recentsSpaceRail = findViewById(R.id.recentsSpaceRail)
         recentsRecyclerView = findViewById(R.id.recentsRecyclerView)
         recentsMiniStrip = findViewById(R.id.recentsMiniStrip)
         recentsCloseAllBtn = findViewById(R.id.btnRecentsCloseAll)
@@ -467,6 +471,14 @@ class MainActivity : AppCompatActivity() {
 
         tabManager = TabManager(this, webViewContainer) { isIncognito, profileId ->
             createConfiguredWebView(isIncognito, profileId)
+        }
+
+        val savedSpace = store.lastSelectedSpaceId
+        val bootGroups = store.getAccountGroups()
+        selectedSpaceFilter = if (savedSpace != "all" && bootGroups.any { it.id == savedSpace }) {
+            savedSpace
+        } else {
+            "all"
         }
 
         val (savedTabs, savedActiveIdx) = store.loadSavedTabs()
@@ -737,10 +749,11 @@ class MainActivity : AppCompatActivity() {
 
         recentsAdapter = RecentsCarouselAdapter(
             cardWidth = cardW,
-            onSelectTab = { index ->
+            onSelectTab = { adapterPos ->
+                val realIdx = recentsTabIndices.getOrNull(adapterPos) ?: return@RecentsCarouselAdapter
                 tabManager.restoreAllWebViewsToContainer()
-                val tab = tabManager.tabs.getOrNull(index)
-                tabManager.switchTo(index)
+                val tab = tabManager.tabs.getOrNull(realIdx)
+                tabManager.switchTo(realIdx)
                 if (tab != null && BrowserStore.isBuiltInAppUrl(tab.url)) {
                     tab.showingHome = false
                     persistOpenTabs()
@@ -756,15 +769,19 @@ class MainActivity : AppCompatActivity() {
                 syncUi()
                 closeRecentsOverlay()
             },
-            onCloseTab = { index ->
-                val closing = tabManager.tabs.getOrNull(index)
+            onCloseTab = { adapterPos ->
+                val realIdx = recentsTabIndices.getOrNull(adapterPos) ?: return@RecentsCarouselAdapter
+                val closing = tabManager.tabs.getOrNull(realIdx)
                 if (closing != null && BrowserStore.isYtMusicUrl(closing.url) && ::ytMusicController.isInitialized) {
                     ytMusicController.stopPlayback()
                     stopBackgroundService()
                 }
-                tabManager.closeTab(index)
-                focusedRecentsIndex = tabManager.activeIndex.coerceIn(0, (tabManager.tabs.size - 1).coerceAtLeast(0))
+                tabManager.closeTab(realIdx)
+                refreshRecentsTabIndices()
+                val activePos = recentsTabIndices.indexOf(tabManager.activeIndex)
+                focusedRecentsIndex = if (activePos >= 0) activePos else 0.coerceAtMost((recentsTabIndices.size - 1).coerceAtLeast(0))
                 updateMiniStripPadding()
+                renderRecentsSpaceRail()
                 recentsAdapter.notifyDataSetChanged()
                 recentsMiniAdapter.notifyDataSetChanged()
                 persistOpenTabs()
@@ -782,12 +799,12 @@ class MainActivity : AppCompatActivity() {
         snapMini.attachToRecyclerView(recentsMiniStrip)
         miniSnapHelper = snapMini
 
-        recentsMiniAdapter = RecentsMiniStripAdapter { index ->
-            if (index !in tabManager.tabs.indices) return@RecentsMiniStripAdapter
-            if (index == focusedRecentsIndex) {
+        recentsMiniAdapter = RecentsMiniStripAdapter { adapterPos ->
+            val realIdx = recentsTabIndices.getOrNull(adapterPos) ?: return@RecentsMiniStripAdapter
+            if (adapterPos == focusedRecentsIndex) {
                 tabManager.restoreAllWebViewsToContainer()
-                val tab = tabManager.tabs.getOrNull(index)
-                tabManager.switchTo(index)
+                val tab = tabManager.tabs.getOrNull(realIdx)
+                tabManager.switchTo(realIdx)
                 if (tab != null && BrowserStore.isBuiltInAppUrl(tab.url)) {
                     tab.showingHome = false
                     persistOpenTabs()
@@ -803,12 +820,12 @@ class MainActivity : AppCompatActivity() {
                 closeRecentsOverlay()
             } else {
                 val prev = focusedRecentsIndex
-                focusedRecentsIndex = index
+                focusedRecentsIndex = adapterPos
                 recentsMiniStrip.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 recentsMiniAdapter.notifyItemChanged(prev)
-                recentsMiniAdapter.notifyItemChanged(index)
-                centerMiniPosition(index, smooth = true)
-                recentsRecyclerView.smoothScrollToPosition(index)
+                recentsMiniAdapter.notifyItemChanged(adapterPos)
+                centerMiniPosition(adapterPos, smooth = true)
+                recentsRecyclerView.smoothScrollToPosition(adapterPos)
             }
         }
         recentsMiniStrip.adapter = recentsMiniAdapter
@@ -902,28 +919,73 @@ class MainActivity : AppCompatActivity() {
         }
 
         recentsCloseAllBtn.setOnClickListener {
-            if (::ytMusicController.isInitialized) {
-                ytMusicController.stopPlayback()
+            val activeSpaceGroup = selectedSpaceGroup()
+            if (activeSpaceGroup == null) {
+                if (::ytMusicController.isInitialized) {
+                    ytMusicController.stopPlayback()
+                }
+                stopBackgroundService()
+                tabManager.closeAllTabs()
+                persistOpenTabs(flush = true)
+                syncUi()
+                closeRecentsOverlay()
+                Toast.makeText(this, "All tabs closed", Toast.LENGTH_SHORT).show()
+            } else {
+                val toClose = visibleTabIndicesForSpace(activeSpaceGroup.id).sortedDescending()
+                if (toClose.isEmpty()) {
+                    Toast.makeText(this, "No tabs in ${activeSpaceGroup.name}", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                toClose.forEach { idx ->
+                    val closing = tabManager.tabs.getOrNull(idx)
+                    if (closing != null && BrowserStore.isYtMusicUrl(closing.url) && ::ytMusicController.isInitialized) {
+                        ytMusicController.stopPlayback()
+                        stopBackgroundService()
+                    }
+                    tabManager.closeTab(idx)
+                }
+                persistOpenTabs(flush = true)
+                refreshRecentsTabIndices()
+                renderRecentsSpaceRail()
+                recentsAdapter.notifyDataSetChanged()
+                recentsMiniAdapter.notifyDataSetChanged()
+                syncUi()
+                Toast.makeText(this, "Closed ${activeSpaceGroup.name} tabs", Toast.LENGTH_SHORT).show()
             }
-            stopBackgroundService()
-            tabManager.closeAllTabs()
-            persistOpenTabs(flush = true)
-            syncUi()
-            closeRecentsOverlay()
-            Toast.makeText(this, "All tabs closed", Toast.LENGTH_SHORT).show()
         }
 
         recentsNewTabBtn.setOnClickListener {
             tabManager.restoreAllWebViewsToContainer()
-            tabManager.createTab(initialUrl = "", isIncognito = false, switchToTab = true)
-            persistOpenTabs()
+            val grp = selectedSpaceGroup()
+            val pid = if (grp != null) safeProfileName(grp.profileId) else "default"
+            val plabel = if (grp != null && !grp.isOther) grp.name else ""
+            tabManager.createTab(
+                initialUrl = "",
+                isIncognito = false,
+                switchToTab = true,
+                profileId = pid,
+                profileLabel = plabel,
+                initialDesktopMode = store.desktopMode
+            )
+            persistOpenTabs(flush = true)
             syncUi()
             closeRecentsOverlay()
         }
 
         recentsPrivateBtn.setOnClickListener {
             tabManager.restoreAllWebViewsToContainer()
-            tabManager.createTab(initialUrl = "", isIncognito = true, switchToTab = true)
+            val grp = selectedSpaceGroup()
+            val pid = if (grp != null) safeProfileName(grp.profileId) else "default"
+            val plabel = if (grp != null && !grp.isOther) grp.name else ""
+            tabManager.createTab(
+                initialUrl = "",
+                isIncognito = true,
+                switchToTab = true,
+                profileId = pid,
+                profileLabel = plabel,
+                initialDesktopMode = store.desktopMode
+            )
+            persistOpenTabs(flush = true)
             syncUi()
             closeRecentsOverlay()
         }
@@ -1048,7 +1110,8 @@ class MainActivity : AppCompatActivity() {
                     if (wasSwipeCandidate) {
                         val deltaX = ev.rawX - dockDownRawX
                         val deltaY = ev.rawY - dockDownRawY
-                        if (abs(deltaX) > dp(64) && abs(deltaX) > abs(deltaY) * 1.4f && tabManager.tabs.size > 1) {
+                        val spaceIndices = visibleTabIndicesForSpace(selectedSpaceFilter)
+                        if (abs(deltaX) > dp(64) && abs(deltaX) > abs(deltaY) * 1.4f && spaceIndices.size > 1) {
                             val cancelEvent = MotionEvent.obtain(
                                 dockDownTime,
                                 ev.eventTime,
@@ -1060,11 +1123,13 @@ class MainActivity : AppCompatActivity() {
                             super.dispatchTouchEvent(cancelEvent)
                             cancelEvent.recycle()
 
-                            val nextIdx = if (deltaX < 0) {
-                                (tabManager.activeIndex + 1) % tabManager.tabs.size
+                            val curPos = spaceIndices.indexOf(tabManager.activeIndex).let { if (it >= 0) it else 0 }
+                            val nextPos = if (deltaX < 0) {
+                                (curPos + 1) % spaceIndices.size
                             } else {
-                                (tabManager.activeIndex - 1 + tabManager.tabs.size) % tabManager.tabs.size
+                                (curPos - 1 + spaceIndices.size) % spaceIndices.size
                             }
+                            val nextIdx = spaceIndices[nextPos]
                             bottomBar.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             tabManager.switchTo(nextIdx)
                             persistOpenTabs()
@@ -1148,12 +1213,14 @@ class MainActivity : AppCompatActivity() {
     private fun refreshLiveCardsPixelCopy() {
         if (!isRecentsOpen || !recentsLiveMode) return
         val lm = recentsRecyclerView.layoutManager as? LinearLayoutManager ?: return
+        if (recentsTabIndices.isEmpty()) return
         val first = lm.findFirstVisibleItemPosition().coerceAtLeast(0)
-        val last = lm.findLastVisibleItemPosition().coerceAtMost(tabManager.tabs.lastIndex)
+        val last = lm.findLastVisibleItemPosition().coerceAtMost(recentsTabIndices.lastIndex)
         if (last < first) return
 
         for (pos in first..last) {
-            val tab = tabManager.tabs.getOrNull(pos) ?: continue
+            val realIdx = recentsTabIndices.getOrNull(pos) ?: continue
+            val tab = tabManager.tabs.getOrNull(realIdx) ?: continue
             if (tab.url.isBlank() || tab.url == "about:blank") continue
             val cardHolder = recentsRecyclerView.findViewHolderForAdapterPosition(pos) as? RecentsCarouselAdapter.CardHolder ?: continue
             if (cardHolder.mountedTabId != tab.id) continue
@@ -1171,15 +1238,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun snapshotVisibleLiveCardsThen(onAllDone: () -> Unit) {
         val lm = recentsRecyclerView.layoutManager as? LinearLayoutManager
-        if (lm == null || tabManager.tabs.isEmpty()) {
+        if (lm == null || recentsTabIndices.isEmpty()) {
             onAllDone()
             return
         }
         val first = lm.findFirstVisibleItemPosition().coerceAtLeast(0)
-        val last = lm.findLastVisibleItemPosition().coerceAtMost(tabManager.tabs.lastIndex)
+        val last = lm.findLastVisibleItemPosition().coerceAtMost(recentsTabIndices.lastIndex)
         val targets = mutableListOf<Pair<BrowserTab, View>>()
         for (pos in first..last) {
-            val tab = tabManager.tabs.getOrNull(pos) ?: continue
+            val realIdx = recentsTabIndices.getOrNull(pos) ?: continue
+            val tab = tabManager.tabs.getOrNull(realIdx) ?: continue
             if (tab.url.isBlank() || tab.url == "about:blank") continue
             val cardHolder = recentsRecyclerView.findViewHolderForAdapterPosition(pos) as? RecentsCarouselAdapter.CardHolder ?: continue
             if (cardHolder.mountedTabId == tab.id && cardHolder.liveWebHost.isShown) {
@@ -1209,11 +1277,134 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun selectedSpaceGroup(): AccountGroup? {
+        if (selectedSpaceFilter == "all") return null
+        return store.getAccountGroups().find { it.id == selectedSpaceFilter }
+    }
+
+    private fun visibleTabIndicesForSpace(spaceId: String): List<Int> {
+        if (!::tabManager.isInitialized) return emptyList()
+        if (spaceId == "all") return tabManager.tabs.indices.toList()
+        val groups = store.getAccountGroups()
+        val group = groups.find { it.id == spaceId } ?: return tabManager.tabs.indices.toList()
+        val targetProfile = safeProfileName(group.profileId)
+        return tabManager.tabs.mapIndexedNotNull { idx, tab ->
+            val tabProfile = safeProfileName(tab.profileId)
+            val isBuiltIn = BrowserStore.isBuiltInAppUrl(tab.url) || BrowserStore.isP2pChatUrl(tab.url)
+            val matches = when {
+                isBuiltIn -> group.isOther
+                tabProfile == targetProfile -> true
+                group.isOther && tabProfile == "default" -> true
+                else -> false
+            }
+            if (matches) idx else null
+        }
+    }
+
+    private fun refreshRecentsTabIndices() {
+        recentsTabIndices = visibleTabIndicesForSpace(selectedSpaceFilter)
+    }
+
+    private fun setSelectedSpace(spaceId: String, rerenderHome: Boolean = true) {
+        val groups = store.getAccountGroups()
+        val resolved = if (spaceId != "all" && groups.any { it.id == spaceId }) spaceId else "all"
+        selectedSpaceFilter = resolved
+        store.lastSelectedSpaceId = resolved
+        refreshRecentsTabIndices()
+        if (rerenderHome && ::quickSitesContainer.isInitialized) {
+            renderQuickSites()
+        }
+        if (::btnTabs.isInitialized) {
+            btnTabs.text = visibleTabIndicesForSpace(selectedSpaceFilter).size.toString()
+        }
+    }
+
+    private fun renderRecentsSpaceRail() {
+        if (!::recentsSpaceRail.isInitialized) return
+        recentsSpaceRail.removeAllViews()
+        val groups = store.getAccountGroups()
+
+        fun makeRecentsPill(label: String, count: Int, spaceId: String, dotColor: Int?) {
+            val selected = selectedSpaceFilter == spaceId
+            val pill = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(10), dp(6), dp(10), dp(6))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(999).toFloat()
+                    if (selected) {
+                        setColor(dotColor ?: Color.parseColor("#F4F4F5"))
+                    } else {
+                        setColor(Color.parseColor("#1C2230"))
+                        setStroke(dp(1), Color.parseColor("#2A3244"))
+                    }
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(6) }
+                setOnClickListener {
+                    setSelectedSpace(spaceId, rerenderHome = true)
+                    tabManager.restoreAllWebViewsToContainer()
+                    refreshRecentsTabIndices()
+                    val activePos = recentsTabIndices.indexOf(tabManager.activeIndex)
+                    focusedRecentsIndex = if (activePos >= 0) activePos else 0
+                    renderRecentsSpaceRail()
+                    updateMiniStripPadding()
+                    recentsAdapter.notifyDataSetChanged()
+                    recentsMiniAdapter.notifyDataSetChanged()
+                    if (recentsTabIndices.isNotEmpty()) {
+                        recentsRecyclerView.scrollToPosition(focusedRecentsIndex)
+                        centerMiniPosition(focusedRecentsIndex, smooth = false)
+                    }
+                }
+            }
+
+            if (dotColor != null && !selected) {
+                pill.addView(View(this).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(dotColor)
+                    }
+                    layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply { marginEnd = dp(6) }
+                })
+            }
+
+            val textColor = when {
+                selected && dotColor == null -> Color.parseColor("#09090B")
+                selected -> Color.WHITE
+                else -> Color.parseColor("#CBD5E1")
+            }
+
+            pill.addView(TextView(this).apply {
+                text = if (count > 0) "$label · $count" else label
+                textSize = 11f
+                maxLines = 1
+                setTextColor(textColor)
+                setTypeface(typeface, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            })
+            recentsSpaceRail.addView(pill)
+        }
+
+        makeRecentsPill("All", tabManager.tabs.size, "all", null)
+        groups.forEachIndexed { idx, group ->
+            val shortName = if (group.isOther) "Other" else group.name
+            val count = visibleTabIndicesForSpace(group.id).size
+            makeRecentsPill(shortName, count, group.id, parseGroupColor(group.colorHex))
+        }
+    }
+
     private fun openRecentsOverlay() {
         val showOverlayNow = {
             recentsLiveMode = store.recentsLiveMode
             cbRecentsLiveMode.isChecked = recentsLiveMode
-            val target = tabManager.activeIndex.coerceIn(0, (tabManager.tabs.size - 1).coerceAtLeast(0))
+            refreshRecentsTabIndices()
+            renderRecentsSpaceRail()
+            val activePos = recentsTabIndices.indexOf(tabManager.activeIndex)
+            val target = if (activePos >= 0) activePos else 0.coerceAtMost((recentsTabIndices.size - 1).coerceAtLeast(0))
             focusedRecentsIndex = target
             updateMiniStripPadding()
             recentsAdapter.notifyDataSetChanged()
@@ -1236,8 +1427,10 @@ class MainActivity : AppCompatActivity() {
                 recentsOverlay.setBackgroundColor(Color.parseColor("#F5070A10"))
             }
 
-            recentsRecyclerView.scrollToPosition(target)
-            centerMiniPosition(target, smooth = false)
+            if (recentsTabIndices.isNotEmpty()) {
+                recentsRecyclerView.scrollToPosition(target)
+                centerMiniPosition(target, smooth = false)
+            }
             recentsRecyclerView.post {
                 applyCarouselScale(recentsRecyclerView)
                 applyMiniStripScale(recentsMiniStrip)
@@ -1445,6 +1638,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        persistOpenTabs(flush = true)
         if (::ytMusicController.isInitialized && ytMusicController.isPlaying) {
             ytMusicController.onHostPause()
             val track = ytMusicController.currentTrack
@@ -2378,7 +2572,29 @@ class MainActivity : AppCompatActivity() {
 
     private fun navigateActiveTab(rawInput: String) {
         val rawTarget = resolveInputToUrl(rawInput)
-        val active = tabManager.activeTab ?: tabManager.createTab(initialDesktopMode = store.desktopMode)
+        val grp = selectedSpaceGroup()
+        val desiredProfile = if (grp != null) safeProfileName(grp.profileId) else null
+        val desiredLabel = if (grp != null && !grp.isOther) grp.name else ""
+        val currentActive = tabManager.activeTab
+        val active = if (
+            desiredProfile != null &&
+            (currentActive == null || currentActive.showingHome && safeProfileName(currentActive.profileId) != desiredProfile)
+        ) {
+            tabManager.createTab(
+                initialUrl = "",
+                isIncognito = false,
+                switchToTab = true,
+                profileId = desiredProfile,
+                profileLabel = desiredLabel,
+                initialDesktopMode = store.desktopMode
+            )
+        } else {
+            currentActive ?: tabManager.createTab(
+                profileId = desiredProfile ?: "default",
+                profileLabel = desiredLabel,
+                initialDesktopMode = store.desktopMode
+            )
+        }
         val target = if (active.isDesktopMode) toDesktopUrl(rawTarget) else rawTarget
         active.url = target
         active.showingHome = false
@@ -2451,7 +2667,7 @@ class MainActivity : AppCompatActivity() {
         if (!urlInput.hasFocus()) {
             urlInput.setText(displayHost)
         }
-        btnTabs.text = tabManager.tabs.size.toString()
+        btnTabs.text = visibleTabIndicesForSpace(selectedSpaceFilter).size.toString()
 
         val light = isLightUi()
         if (showWallpaper) {
@@ -2629,14 +2845,20 @@ class MainActivity : AppCompatActivity() {
         val otherGroupId = groups.find { it.isOther || it.id == "grp-other" }?.id ?: groups.lastOrNull()?.id ?: "grp-other"
         if (selectedSpaceFilter != "all" && groups.none { it.id == selectedSpaceFilter }) {
             selectedSpaceFilter = "all"
+            store.lastSelectedSpaceId = "all"
         }
         val accentColor = ContextCompat.getColor(this, R.color.tb_accent)
-        val iconPx = dp(44)
-        val iconRadius = dp(13).toFloat()
-        // Calculate exact 5-column cell width so ALL 5 icons fit symmetrically with zero clipping on any screen
-        val fiveSlotWidth = ((resources.displayMetrics.widthPixels - dp(40)) / 5).coerceAtLeast(dp(56))
+        val iconPx = dp(40)
+        val iconRadius = dp(12).toFloat()
+        // Exact 5-column math: outer parent padding (28dp) + tray margins (12dp) + row padding (8dp) = 48dp
+        // ALL 5 icons fit symmetrically edge-to-edge with ZERO clipping on every phone width!
+        val fiveSlotWidth = ((resources.displayMetrics.widthPixels - dp(48)) / 5).coerceAtLeast(dp(52))
 
-        // Helper to build one airy squircle app tile with crisp native brand icons
+        fun spaceMonogram(group: AccountGroup, index: Int): String {
+            return if (group.isOther) "∞" else String.format("%02d", index + 1)
+        }
+
+        // Helper to build one compact squircle app tile with crisp native brand icons
         fun buildSpaceAppTile(
             site: QuickSite,
             cellWidthPx: Int
@@ -2675,7 +2897,7 @@ class MainActivity : AppCompatActivity() {
 
             val letterFallback = TextView(this).apply {
                 text = site.name.trim().firstOrNull()?.uppercase() ?: "W"
-                textSize = 16f
+                textSize = 15f
                 gravity = Gravity.CENTER
                 setTextColor(Color.WHITE)
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -2687,7 +2909,7 @@ class MainActivity : AppCompatActivity() {
 
             val faviconView = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(dp(8), dp(8), dp(8), dp(8))
+                setPadding(dp(7), dp(7), dp(7), dp(7))
                 visibility = View.GONE
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
@@ -2730,7 +2952,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 letterFallback.visibility = View.GONE
-                faviconView.setPadding(dp(6), dp(6), dp(6), dp(6))
+                faviconView.setPadding(dp(5), dp(5), dp(5), dp(5))
                 faviconView.setImageBitmap(brandBmp)
                 faviconView.visibility = View.VISIBLE
             } else {
@@ -2752,7 +2974,7 @@ class MainActivity : AppCompatActivity() {
 
             val label = TextView(this).apply {
                 text = site.name
-                textSize = 10f
+                textSize = 9.5f
                 gravity = Gravity.CENTER
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -2760,7 +2982,7 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(5) }
+                ).apply { topMargin = dp(4) }
             }
 
             cell.addView(iconFrame)
@@ -2789,7 +3011,7 @@ class MainActivity : AppCompatActivity() {
                     addView(ImageView(this@MainActivity).apply {
                         setImageResource(R.drawable.ic_nav_plus)
                         setColorFilter(uiTextMuted())
-                        layoutParams = FrameLayout.LayoutParams(dp(18), dp(18)).apply {
+                        layoutParams = FrameLayout.LayoutParams(dp(16), dp(16)).apply {
                             gravity = Gravity.CENTER
                         }
                     })
@@ -2797,38 +3019,126 @@ class MainActivity : AppCompatActivity() {
 
                 addView(TextView(this@MainActivity).apply {
                     text = "Add"
-                    textSize = 10f
+                    textSize = 9.5f
                     gravity = Gravity.CENTER
                     setTextColor(uiTextMuted())
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { topMargin = dp(5) }
+                    ).apply { topMargin = dp(4) }
                 })
             }
         }
 
-        // Only show a slim back bar when zoomed into a single focused space
-        if (selectedSpaceFilter != "all") {
-            val backRow = LinearLayout(this).apply {
+        // Compact Interactive Spaces Switcher Rail (All / 01 Account 1 / 02 Account 2 / 03 Account 3 / ∞ Other)
+        val railScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            clipToPadding = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        val railRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(1), 0, dp(2), 0)
+        }
+
+        fun addRailPill(prefix: String, label: String, spaceId: String, dotColor: Int?, countBadge: Int) {
+            val selected = selectedSpaceFilter == spaceId
+            val pillBg = when {
+                selected && dotColor == null && light -> Color.parseColor("#09090B")
+                selected && dotColor == null -> Color.parseColor("#F4F4F5")
+                selected && dotColor != null -> dotColor
+                light && hasActiveWallpaper -> Color.parseColor("#C8FFFFFF")
+                light -> Color.parseColor("#FFFFFF")
+                hasActiveWallpaper -> Color.parseColor("#8A11141C")
+                else -> Color.parseColor("#131720")
+            }
+            val pillStroke = when {
+                selected && dotColor != null -> dotColor
+                selected -> pillBg
+                light -> Color.parseColor("#180F172A")
+                else -> Color.parseColor("#1EFFFFFF")
+            }
+            val fgColor = when {
+                selected && dotColor == null && light -> Color.WHITE
+                selected && dotColor == null -> Color.parseColor("#09090B")
+                selected -> Color.WHITE
+                light -> Color.parseColor("#27272A")
+                else -> Color.parseColor("#E4E4E7")
+            }
+
+            val pill = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 isClickable = true
                 isFocusable = true
-                setPadding(dp(4), dp(2), dp(8), dp(10))
-                setOnClickListener {
-                    selectedSpaceFilter = "all"
-                    renderQuickSites()
+                setPadding(dp(9), dp(5), dp(9), dp(5))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(999).toFloat()
+                    setColor(pillBg)
+                    setStroke(dp(1), pillStroke)
                 }
-                addView(TextView(this@MainActivity).apply {
-                    text = "‹  All Spaces"
-                    textSize = 12.5f
-                    setTypeface(typeface, android.graphics.Typeface.BOLD)
-                    setTextColor(uiTextSecondary())
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(6) }
+                setOnClickListener { setSelectedSpace(spaceId, rerenderHome = true) }
+            }
+
+            if (prefix.isNotEmpty()) {
+                pill.addView(TextView(this).apply {
+                    text = prefix
+                    textSize = 9.5f
+                    setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+                    setTextColor(
+                        if (selected) withAlpha(fgColor, 220)
+                        else (dotColor ?: uiTextMuted())
+                    )
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { marginEnd = dp(4) }
                 })
             }
-            quickSitesContainer.addView(backRow)
+
+            pill.addView(TextView(this).apply {
+                text = label
+                textSize = 10.5f
+                maxLines = 1
+                setTextColor(fgColor)
+                setTypeface(typeface, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            })
+
+            if (countBadge > 0) {
+                pill.addView(TextView(this).apply {
+                    text = countBadge.toString()
+                    textSize = 9f
+                    setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+                    setTextColor(if (selected) withAlpha(fgColor, 200) else uiTextMuted())
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { marginStart = dp(4) }
+                })
+            }
+
+            railRow.addView(pill)
         }
+
+        val totalTabsCount = if (::tabManager.isInitialized) tabManager.tabs.size else 0
+        addRailPill("", "All", "all", null, totalTabsCount)
+        groups.forEachIndexed { idx, grp ->
+            val grpColor = parseGroupColor(grp.colorHex)
+            val grpTabCount = visibleTabIndicesForSpace(grp.id).size
+            addRailPill(spaceMonogram(grp, idx), grp.name, grp.id, grpColor, grpTabCount)
+        }
+        railScroll.addView(railRow)
+        quickSitesContainer.addView(railScroll)
 
         val visibleGroups = if (selectedSpaceFilter == "all") {
             groups
@@ -2837,43 +3147,48 @@ class MainActivity : AppCompatActivity() {
         }
 
         for (group in visibleGroups) {
+            val origIdx = groups.indexOfFirst { it.id == group.id }.coerceAtLeast(0)
             val isSpotlight = selectedSpaceFilter == group.id
             val groupColor = parseGroupColor(group.colorHex)
             val groupSites = sites.filter { s ->
                 s.groupId == group.id || (s.groupId.isBlank() && group.id == otherGroupId)
             }
+            val groupTabCount = visibleTabIndicesForSpace(group.id).size
 
-            // Single clean airy card — zero nested inner tray box, zero bulky badges
-            val cardFillColor = when {
-                light && hasActiveWallpaper -> Color.parseColor("#DCFFFFFF")
+            // Compact Spaces Deck Card with subtle tonal gradient wash & recessed app tray
+            val baseColor = when {
+                light && hasActiveWallpaper -> Color.parseColor("#E0FFFFFF")
                 light -> Color.parseColor("#FFFFFF")
-                hasActiveWallpaper -> Color.parseColor("#A610131B")
-                else -> Color.parseColor("#0D1017")
+                hasActiveWallpaper -> Color.parseColor("#BA0F1219")
+                else -> Color.parseColor("#11151E")
             }
+            val tintWash = withAlpha(groupColor, if (light) 30 else 38)
 
             val spaceCard = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 clipToOutline = true
-                background = GradientDrawable().apply {
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(tintWash, baseColor, baseColor)
+                ).apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(20).toFloat()
-                    setColor(cardFillColor)
+                    cornerRadius = dp(18).toFloat()
                     setStroke(
                         dp(1),
-                        if (light) Color.parseColor("#0F09090B") else Color.parseColor("#14FFFFFF")
+                        withAlpha(groupColor, if (light) 58 else 64)
                     )
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(12) }
+                ).apply { bottomMargin = dp(9) }
             }
 
-            // Slim, quiet single-line header
+            // Compact Spaces Deck Header
             val headerRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(14), dp(11), dp(10), dp(4))
+                setPadding(dp(10), dp(7), dp(8), dp(6))
             }
 
             val headerTap = LinearLayout(this).apply {
@@ -2883,76 +3198,130 @@ class MainActivity : AppCompatActivity() {
                 isFocusable = true
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 setOnClickListener {
-                    selectedSpaceFilter = if (selectedSpaceFilter == group.id) "all" else group.id
-                    renderQuickSites()
+                    setSelectedSpace(if (selectedSpaceFilter == group.id) "all" else group.id, rerenderHome = true)
                 }
             }
 
-            val accentDot = View(this).apply {
+            val monogramBadge = TextView(this).apply {
+                text = spaceMonogram(group, origIdx)
+                textSize = 10.5f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
                 background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(9).toFloat()
                     setColor(groupColor)
                 }
-                layoutParams = LinearLayout.LayoutParams(dp(7), dp(7)).apply {
-                    marginEnd = dp(8)
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply {
+                    marginEnd = dp(9)
                 }
+            }
+
+            val titleStack = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
 
             val titleText = TextView(this).apply {
                 text = group.name
-                textSize = 13.5f
+                textSize = 13f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 setTextColor(uiTextPrimary())
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
             }
 
-            val countText = TextView(this).apply {
-                text = "  ${groupSites.size}"
-                textSize = 11.5f
-                setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.NORMAL)
+            val subtitleMeta = buildString {
+                append("${groupSites.size} apps · ")
+                append(if (group.isOther) "Shared web" else "Isolated login")
+                if (groupTabCount > 0) {
+                    append(" · $groupTabCount ${if (groupTabCount == 1) "tab" else "tabs"}")
+                }
+            }
+
+            val subtitleText = TextView(this).apply {
+                text = subtitleMeta
+                textSize = 9.5f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
                 setTextColor(uiTextMuted())
             }
 
-            headerTap.addView(accentDot)
-            headerTap.addView(titleText)
-            headerTap.addView(countText)
+            titleStack.addView(titleText)
+            titleStack.addView(subtitleText)
+            headerTap.addView(monogramBadge)
+            headerTap.addView(titleStack)
 
             val quickAddBtn = ImageView(this).apply {
                 setImageResource(R.drawable.ic_nav_plus)
-                setColorFilter(uiTextMuted())
+                setColorFilter(uiTextSecondary())
                 setPadding(dp(6), dp(6), dp(6), dp(6))
                 isClickable = true
                 isFocusable = true
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL }
-                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(8).toFloat()
+                    setColor(if (light) Color.parseColor("#0D0F172A") else Color.parseColor("#1AFFFFFF"))
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)).apply {
+                    marginEnd = dp(5)
+                }
                 setOnClickListener { showAddSiteDialog(preselectedGroupId = group.id) }
             }
 
-            val expandChevron = TextView(this).apply {
-                text = if (isSpotlight) "×" else "›"
-                textSize = if (isSpotlight) 16f else 18f
+            val openPill = TextView(this).apply {
+                text = if (isSpotlight) "‹ All" else "Open ›"
+                textSize = 10f
                 gravity = Gravity.CENTER
-                setTextColor(uiTextMuted())
+                setTextColor(if (light) Color.parseColor("#18181B") else Color.parseColor("#E4E4E7"))
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(dp(9), dp(4), dp(9), dp(4))
                 isClickable = true
                 isFocusable = true
-                layoutParams = LinearLayout.LayoutParams(dp(26), dp(28))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(8).toFloat()
+                    setColor(if (light) Color.parseColor("#0D0F172A") else Color.parseColor("#1AFFFFFF"))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(26)
+                )
                 setOnClickListener {
-                    selectedSpaceFilter = if (selectedSpaceFilter == group.id) "all" else group.id
-                    renderQuickSites()
+                    setSelectedSpace(if (selectedSpaceFilter == group.id) "all" else group.id, rerenderHome = true)
                 }
             }
 
             headerRow.addView(headerTap)
             headerRow.addView(quickAddBtn)
-            headerRow.addView(expandChevron)
+            headerRow.addView(openPill)
             spaceCard.addView(headerRow)
 
+            // Recessed App Tray inside the Deck Card
+            val trayOuter = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(13).toFloat()
+                    setColor(if (light) Color.parseColor("#0B0F172A") else Color.parseColor("#4703060C"))
+                    setStroke(dp(1), if (light) Color.parseColor("#0D0F172A") else Color.parseColor("#12FFFFFF"))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginStart = dp(6)
+                    marginEnd = dp(6)
+                    bottomMargin = dp(6)
+                }
+            }
+
             if (isSpotlight) {
-                // Clean, spacious 4-column expanded grid when focused
+                // Clean 4-column expanded grid when focused
                 val gridWrap = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(dp(8), dp(8), dp(8), dp(14))
+                    setPadding(dp(6), dp(8), dp(6), dp(10))
                 }
                 val entries: List<QuickSite?> = groupSites + listOf(null)
                 val rows = entries.chunked(4)
@@ -2963,7 +3332,7 @@ class MainActivity : AppCompatActivity() {
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
                             LinearLayout.LayoutParams.WRAP_CONTENT
-                        ).apply { if (rowIdx > 0) topMargin = dp(14) }
+                        ).apply { if (rowIdx > 0) topMargin = dp(10) }
                     }
                     for (col in 0 until 4) {
                         val slot = LinearLayout(this).apply {
@@ -2983,9 +3352,9 @@ class MainActivity : AppCompatActivity() {
                     }
                     gridWrap.addView(rowLine)
                 }
-                spaceCard.addView(gridWrap)
+                trayOuter.addView(gridWrap)
             } else {
-                // Edge-to-edge 5-icon swipeable row (zero clipping, hold-and-drag reorder preserved!)
+                // Edge-to-edge 5-icon swipeable row inside tray (ZERO clipping, hold-and-drag reorder preserved!)
                 val hScroll = HorizontalScrollView(this).apply {
                     isHorizontalScrollBarEnabled = false
                     overScrollMode = View.OVER_SCROLL_NEVER
@@ -3002,7 +3371,7 @@ class MainActivity : AppCompatActivity() {
                     gravity = Gravity.TOP
                     clipChildren = false
                     clipToPadding = false
-                    setPadding(dp(6), dp(6), dp(6), dp(12))
+                    setPadding(dp(4), dp(6), dp(4), dp(6))
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
@@ -3036,9 +3405,10 @@ class MainActivity : AppCompatActivity() {
                 if (savedScroll > 0) {
                     hScroll.post { hScroll.scrollTo(savedScroll, 0) }
                 }
-                spaceCard.addView(hScroll)
+                trayOuter.addView(hScroll)
             }
 
+            spaceCard.addView(trayOuter)
             quickSitesContainer.addView(spaceCard)
         }
         if (store.showLiveCricket) {
@@ -3493,6 +3863,7 @@ class MainActivity : AppCompatActivity() {
         if (flush) {
             val (tabs, activeIdx) = tabManager.exportPersistableTabs()
             store.saveOpenTabs(tabs, activeIdx, flush = true)
+            store.commitLastSelectedSpaceId(selectedSpaceFilter)
         } else {
             uiHandler.postDelayed(persistTabsRunnable, 350L)
         }
@@ -5211,11 +5582,12 @@ class MainActivity : AppCompatActivity() {
             super.onViewRecycled(holder)
         }
 
-        override fun getItemCount(): Int = tabManager.tabs.size
+        override fun getItemCount(): Int = recentsTabIndices.size
 
         override fun onBindViewHolder(holder: CardHolder, position: Int) {
-            val tab = tabManager.tabs[position]
-            val isActive = position == tabManager.activeIndex
+            val realIdx = recentsTabIndices.getOrNull(position) ?: return
+            val tab = tabManager.tabs.getOrNull(realIdx) ?: return
+            val isActive = realIdx == tabManager.activeIndex
             val isYtMusicTab = BrowserStore.isYtMusicUrl(tab.url)
             val isSaverTab = BrowserStore.isTurboSaverUrl(tab.url)
             val isExamTab = BrowserStore.isExamStudioUrl(tab.url)
@@ -5632,10 +6004,11 @@ class MainActivity : AppCompatActivity() {
             return MiniHolder(card, previewImg, iconBg, iconImg, iconText, badgeDot)
         }
 
-        override fun getItemCount(): Int = tabManager.tabs.size
+        override fun getItemCount(): Int = recentsTabIndices.size
 
         override fun onBindViewHolder(holder: MiniHolder, position: Int) {
-            val tab = tabManager.tabs[position]
+            val realIdx = recentsTabIndices.getOrNull(position) ?: return
+            val tab = tabManager.tabs.getOrNull(realIdx) ?: return
             val isFocused = position == focusedRecentsIndex
             val isYtMusicTab = BrowserStore.isYtMusicUrl(tab.url)
             val isSaverTab = BrowserStore.isTurboSaverUrl(tab.url)

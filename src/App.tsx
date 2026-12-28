@@ -44,6 +44,9 @@ const STORAGE_KEYS = {
   accountSeq: 'turbobrowser.accountSeq.v1',
   appLock: 'turbobrowser.appLock.v1',
   extAppLock: 'turbobrowser.extAppLock.v1',
+  tabs: 'infinity.tabs.v1',
+  activeTabId: 'infinity.activeTabId.v1',
+  spaceFilter: 'infinity.spaceFilter.v1',
 };
 
 interface StoredExternalAppLock {
@@ -137,10 +140,26 @@ export default function App() {
     readStorage<string>(STORAGE_KEYS.wallpaperId, 'none')
   );
 
-  const [tabs, setTabs] = useState<BrowserTab[]>(() => [
-    createEmptyTab(false, DEFAULT_CONFIG.desktopModeDefault),
-  ]);
-  const [activeTabId, setActiveTabId] = useState<string>(() => tabs[0].id);
+  const [selectedSpaceFilter, setSelectedSpaceFilter] = useState<string>(() => {
+    const saved = readStorage<string>(STORAGE_KEYS.spaceFilter, 'all');
+    return saved && typeof saved === 'string' ? saved : 'all';
+  });
+  const [tabs, setTabs] = useState<BrowserTab[]>(() => {
+    const saved = readStorage<BrowserTab[]>(STORAGE_KEYS.tabs, []);
+    if (Array.isArray(saved) && saved.length > 0) {
+      return saved.map((t) => ({
+        ...t,
+        isLoading: false,
+        progress: t.url ? 100 : 0,
+      }));
+    }
+    return [createEmptyTab(false, DEFAULT_CONFIG.desktopModeDefault)];
+  });
+  const [activeTabId, setActiveTabId] = useState<string>(() => {
+    const savedId = readStorage<string>(STORAGE_KEYS.activeTabId, '');
+    if (savedId && tabs.some((t) => t.id === savedId)) return savedId;
+    return tabs[0].id;
+  });
   const [activeView, setActiveView] = useState<StudioView>('browser');
   const [isExporting, setIsExporting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -199,6 +218,28 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.extAppLock, JSON.stringify(extAppLock));
   }, [extAppLock]);
+
+  useEffect(() => {
+    const persistable = tabs.filter((t) => !t.isIncognito);
+    const toStore = persistable.length > 0 ? persistable : [createEmptyTab(false, config.desktopModeDefault)];
+    localStorage.setItem(STORAGE_KEYS.tabs, JSON.stringify(toStore));
+  }, [tabs, config.desktopModeDefault]);
+
+  useEffect(() => {
+    if (activeTabId) {
+      localStorage.setItem(STORAGE_KEYS.activeTabId, JSON.stringify(activeTabId));
+    }
+  }, [activeTabId]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.spaceFilter, JSON.stringify(selectedSpaceFilter));
+  }, [selectedSpaceFilter]);
+
+  useEffect(() => {
+    if (selectedSpaceFilter !== 'all' && !accountGroups.some((g) => g.id === selectedSpaceFilter)) {
+      setSelectedSpaceFilter('all');
+    }
+  }, [accountGroups, selectedSpaceFilter]);
 
   const handleToggleExtAppLock = () => {
     if (!extAppLock.enabled && !(appLock.enabled && appLock.hash)) {
@@ -281,6 +322,26 @@ export default function App() {
     const resolved = resolveInputToUrl(rawInput, config.searchEngine);
     if (!resolved) return;
     const title = deriveTitleFromUrl(resolved);
+    const focusedGroup =
+      selectedSpaceFilter !== 'all'
+        ? accountGroups.find((g) => g.id === selectedSpaceFilter)
+        : undefined;
+
+    if (
+      focusedGroup &&
+      !activeTab.url &&
+      (activeTab.profileId || 'default') !== (focusedGroup.profileId || 'default')
+    ) {
+      handleCreateTab(
+        resolved,
+        false,
+        undefined,
+        focusedGroup.profileId || 'default',
+        focusedGroup.isOther ? '' : focusedGroup.name
+      );
+      setActiveView('browser');
+      return;
+    }
 
     setTabs((prev) =>
       prev.map((tab) => {
@@ -417,12 +478,14 @@ export default function App() {
   };
 
   const handleOpenQuickSite = (site: QuickSite) => {
-    const siteProfile = site.profileId || 'default';
+    const grp = accountGroups.find((g) => g.id === site.groupId);
+    const siteProfile = grp?.profileId || site.profileId || 'default';
+    const siteLabel = grp && !grp.isOther ? grp.name : site.profileLabel || '';
     const activeProfile = activeTab.profileId || 'default';
-    if (!activeTab.isIncognito && activeProfile === siteProfile) {
+    if (!activeTab.isIncognito && !activeTab.url && activeProfile === siteProfile) {
       handleNavigate(site.url);
     } else {
-      handleCreateTab(site.url, false, undefined, siteProfile, site.profileLabel || '');
+      handleCreateTab(site.url, false, undefined, siteProfile, siteLabel);
     }
   };
 
@@ -443,11 +506,33 @@ export default function App() {
     });
   };
 
-  const handleCloseAllTabs = () => {
-    const fresh = createEmptyTab(false, config.desktopModeDefault);
-    setTabs([fresh]);
-    setActiveTabId(fresh.id);
-    showToast('All tabs closed');
+  const handleCloseAllTabs = (spaceId?: string) => {
+    const targetSpace = spaceId && spaceId !== 'all' ? accountGroups.find((g) => g.id === spaceId) : undefined;
+    if (!targetSpace) {
+      const fresh = createEmptyTab(false, config.desktopModeDefault);
+      setTabs([fresh]);
+      setActiveTabId(fresh.id);
+      showToast('All tabs closed');
+      return;
+    }
+    const targetProfile = targetSpace.profileId || 'default';
+    setTabs((prev) => {
+      const remaining = prev.filter((t) => {
+        const tp = t.profileId || 'default';
+        const matches = tp === targetProfile || (Boolean(targetSpace.isOther) && tp === 'default');
+        return !matches;
+      });
+      if (remaining.length === 0) {
+        const fresh = createEmptyTab(false, config.desktopModeDefault);
+        setActiveTabId(fresh.id);
+        return [fresh];
+      }
+      if (!remaining.some((t) => t.id === activeTabId)) {
+        setActiveTabId(remaining[0].id);
+      }
+      return remaining;
+    });
+    showToast(`Closed ${targetSpace.name} tabs`);
   };
 
   const handleToggleBookmark = (title: string, url: string) => {
@@ -931,6 +1016,8 @@ export default function App() {
               tabs={tabs}
               activeTab={activeTab}
               accountGroups={accountGroups}
+              selectedSpaceFilter={selectedSpaceFilter}
+              onChangeSpaceFilter={setSelectedSpaceFilter}
               quickSites={quickSites}
               bookmarks={bookmarks}
               history={history}

@@ -76,6 +76,8 @@ interface MobileBrowserFrameProps {
   tabs: BrowserTab[];
   activeTab: BrowserTab;
   accountGroups: AccountGroup[];
+  selectedSpaceFilter: string;
+  onChangeSpaceFilter: (spaceId: string) => void;
   quickSites: QuickSite[];
   bookmarks: BookmarkItem[];
   history: HistoryItem[];
@@ -84,12 +86,18 @@ interface MobileBrowserFrameProps {
   onForward: () => void;
   onReload: () => void;
   onGoHome: () => void;
-  onCreateTab: (url?: string, isIncognito?: boolean, openedFromTitle?: string) => void;
+  onCreateTab: (
+    url?: string,
+    isIncognito?: boolean,
+    openedFromTitle?: string,
+    profileId?: string,
+    profileLabel?: string
+  ) => void;
   onCreateSeparateAccountTab: () => void;
   onOpenQuickSite: (site: QuickSite) => void;
   onSwitchTab: (id: string) => void;
   onCloseTab: (id: string) => void;
-  onCloseAllTabs: () => void;
+  onCloseAllTabs: (spaceId?: string) => void;
   onToggleBookmark: (title: string, url: string) => void;
   onRemoveBookmark: (id: string) => void;
   onClearHistory: () => void;
@@ -169,6 +177,8 @@ export function MobileBrowserFrame({
   tabs,
   activeTab,
   accountGroups,
+  selectedSpaceFilter,
+  onChangeSpaceFilter,
   quickSites,
   bookmarks,
   history,
@@ -238,7 +248,25 @@ export function MobileBrowserFrame({
   const [selectedManageGroupId, setSelectedManageGroupId] = useState<string>(
     () => accountGroups[0]?.id || ''
   );
-  const [selectedSpaceFilter, setSelectedSpaceFilter] = useState<string>('all');
+  const setSelectedSpaceFilter = (next: string | ((prev: string) => string)) => {
+    const resolved = typeof next === 'function' ? next(selectedSpaceFilter) : next;
+    onChangeSpaceFilter(resolved);
+  };
+  const tabsForSpace = (spaceId: string): BrowserTab[] => {
+    if (spaceId === 'all') return tabs;
+    const grp = accountGroups.find((g) => g.id === spaceId);
+    if (!grp) return tabs;
+    const targetProfile = grp.profileId || 'default';
+    return tabs.filter((t) => {
+      const tp = t.profileId || 'default';
+      return tp === targetProfile || (Boolean(grp.isOther) && tp === 'default');
+    });
+  };
+  const visibleTabs = tabsForSpace(selectedSpaceFilter);
+  const activeSpaceGroup =
+    selectedSpaceFilter !== 'all'
+      ? accountGroups.find((g) => g.id === selectedSpaceFilter)
+      : undefined;
   const [homeEditMode, setHomeEditMode] = useState<boolean>(false);
   const [showNewGroupForm, setShowNewGroupForm] = useState(false);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
@@ -402,13 +430,16 @@ export function MobileBrowserFrame({
     if (wasTriggered || !start) return;
     const deltaX = e.clientX - start.x;
     const deltaY = e.clientY - start.y;
-    if (Math.abs(deltaX) > 60 && Math.abs(deltaX) > Math.abs(deltaY) * 1.4 && tabs.length > 1) {
-      const currentIdx = tabs.findIndex((t) => t.id === activeTab.id);
+    if (Math.abs(deltaX) > 60 && Math.abs(deltaX) > Math.abs(deltaY) * 1.4 && visibleTabs.length > 1) {
+      const currentIdx = Math.max(
+        0,
+        visibleTabs.findIndex((t) => t.id === activeTab.id)
+      );
       const nextIdx =
         deltaX < 0
-          ? (currentIdx + 1) % tabs.length
-          : (currentIdx - 1 + tabs.length) % tabs.length;
-      onSwitchTab(tabs[nextIdx].id);
+          ? (currentIdx + 1) % visibleTabs.length
+          : (currentIdx - 1 + visibleTabs.length) % visibleTabs.length;
+      onSwitchTab(visibleTabs[nextIdx].id);
       return;
     }
 
@@ -547,10 +578,7 @@ export function MobileBrowserFrame({
     if (!accountGroups.some((g) => g.id === selectedManageGroupId)) {
       setSelectedManageGroupId(accountGroups[0].id);
     }
-    if (selectedSpaceFilter !== 'all' && !accountGroups.some((g) => g.id === selectedSpaceFilter)) {
-      setSelectedSpaceFilter('all');
-    }
-  }, [accountGroups, selectedManageGroupId, selectedSpaceFilter]);
+  }, [accountGroups, selectedManageGroupId]);
 
   const handlePatternComplete = async (pattern: number[]): Promise<'ok' | 'next' | 'error'> => {
     if (!lockOverlayMode) return 'ok';
@@ -1030,16 +1058,70 @@ export function MobileBrowserFrame({
                       </div>
                     ) : (
                       <>
-                        {selectedSpaceFilter !== 'all' && (
+                        {/* Compact Spaces Switcher Rail */}
+                        <div className="no-scrollbar -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-2">
                           <button
                             type="button"
                             onClick={() => setSelectedSpaceFilter('all')}
-                            className="inline-flex items-center gap-1 px-1 text-[12px] font-semibold text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition-all ${
+                              selectedSpaceFilter === 'all'
+                                ? 'bg-zinc-900 text-white shadow-sm dark:bg-zinc-100 dark:text-zinc-950'
+                                : 'bg-white/90 text-zinc-700 ring-1 ring-zinc-900/10 hover:bg-white dark:bg-[#131720] dark:text-zinc-200 dark:ring-white/10'
+                            }`}
                           >
-                            <ChevronRight className="h-3.5 w-3.5 rotate-180" />
-                            <span>All Spaces</span>
+                            <span>All</span>
+                            <span
+                              className={`font-mono text-[9px] tabular-nums ${
+                                selectedSpaceFilter === 'all'
+                                  ? 'opacity-75'
+                                  : 'text-zinc-400 dark:text-zinc-500'
+                              }`}
+                            >
+                              {tabs.length}
+                            </span>
                           </button>
-                        )}
+                          {accountGroups.map((grp, idx) => {
+                            const selected = selectedSpaceFilter === grp.id;
+                            const mono = grp.isOther ? '∞' : String(idx + 1).padStart(2, '0');
+                            const tabCount = tabsForSpace(grp.id).length;
+                            return (
+                              <button
+                                key={grp.id}
+                                type="button"
+                                onClick={() => setSelectedSpaceFilter(grp.id)}
+                                style={
+                                  selected
+                                    ? { backgroundColor: grp.color, borderColor: grp.color }
+                                    : undefined
+                                }
+                                className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] transition-all ${
+                                  selected
+                                    ? 'font-bold text-white shadow-sm'
+                                    : 'border-zinc-900/10 bg-white/90 font-medium text-zinc-700 hover:bg-white dark:border-white/10 dark:bg-[#131720] dark:text-zinc-200'
+                                }`}
+                              >
+                                <span
+                                  style={selected ? undefined : { color: grp.color }}
+                                  className={`font-mono text-[9.5px] font-bold ${
+                                    selected ? 'opacity-85' : ''
+                                  }`}
+                                >
+                                  {mono}
+                                </span>
+                                <span>{grp.name}</span>
+                                {tabCount > 0 && (
+                                  <span
+                                    className={`font-mono text-[9px] tabular-nums ${
+                                      selected ? 'opacity-80' : 'text-zinc-400 dark:text-zinc-500'
+                                    }`}
+                                  >
+                                    {tabCount}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
 
                         {homeEditMode && (
                           <div className="flex items-center justify-between rounded-xl bg-zinc-900/[0.04] px-3 py-1.5 text-[11px] font-medium text-zinc-600 dark:bg-white/[0.06] dark:text-zinc-300">
@@ -1055,13 +1137,20 @@ export function MobileBrowserFrame({
                           </div>
                         )}
 
-                        {/* Airy Single-Layer Space Cards (zero nested boxes, all 5 icons fit cleanly) */}
-                        <div className="space-y-3">
+                        {/* Compact Spaces Deck Cards (gradient wash + monogram + recessed tray + 5 exact zero-clip icons) */}
+                        <div className="space-y-2.5">
                           {accountGroups
                             .filter(
                               (g) => selectedSpaceFilter === 'all' || g.id === selectedSpaceFilter
                             )
                             .map((group) => {
+                              const origIdx = Math.max(
+                                0,
+                                accountGroups.findIndex((g) => g.id === group.id)
+                              );
+                              const mono = group.isOther
+                                ? '∞'
+                                : String(origIdx + 1).padStart(2, '0');
                               const otherGroup = accountGroups.find(
                                 (g) => g.isOther || g.id === 'grp-other'
                               );
@@ -1071,15 +1160,20 @@ export function MobileBrowserFrame({
                                   return true;
                                 return false;
                               });
+                              const groupTabCount = tabsForSpace(group.id).length;
                               const isSpotlight = selectedSpaceFilter === group.id;
 
                               return (
                                 <section
                                   key={group.id}
-                                  className="rounded-[20px] bg-white/90 ring-1 ring-zinc-900/[0.06] backdrop-blur-xl transition-all dark:bg-[#0D1017]/92 dark:ring-white/[0.07]"
+                                  style={{
+                                    borderColor: `${group.color}40`,
+                                    backgroundImage: `linear-gradient(135deg, ${group.color}24 0%, transparent 52%)`,
+                                  }}
+                                  className="overflow-hidden rounded-[18px] border bg-white/92 backdrop-blur-xl transition-all dark:bg-[#11151E]/95"
                                 >
-                                  {/* Slim Minimal Single-Line Header */}
-                                  <div className="flex items-center justify-between px-3.5 pb-1 pt-2.5">
+                                  {/* Compact Deck Header */}
+                                  <div className="flex items-center justify-between gap-2 px-2.5 pb-1.5 pt-2">
                                     <button
                                       type="button"
                                       onClick={() =>
@@ -1090,24 +1184,31 @@ export function MobileBrowserFrame({
                                       className="flex min-w-0 flex-1 items-center gap-2 text-left transition-opacity active:opacity-75"
                                     >
                                       <span
-                                        aria-hidden="true"
-                                        className="h-2 w-2 shrink-0 rounded-full"
                                         style={{ backgroundColor: group.color }}
-                                      />
-                                      <span className="truncate font-display text-[13.5px] font-bold tracking-tight text-zinc-900 dark:text-white">
-                                        {group.name}
+                                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] font-mono text-[10.5px] font-bold text-white shadow-sm"
+                                      >
+                                        {mono}
                                       </span>
-                                      <span className="font-mono text-[11px] text-zinc-400 tabular-nums dark:text-zinc-500">
-                                        {groupSites.length}
-                                      </span>
+                                      <div className="min-w-0 flex-1">
+                                        <div className="truncate font-display text-[13px] font-bold leading-tight tracking-tight text-zinc-900 dark:text-white">
+                                          {group.name}
+                                        </div>
+                                        <div className="truncate text-[9.5px] leading-tight text-zinc-500 dark:text-zinc-400">
+                                          {groupSites.length} apps ·{' '}
+                                          {group.isOther ? 'Shared web' : 'Isolated login'}
+                                          {groupTabCount > 0
+                                            ? ` · ${groupTabCount} ${groupTabCount === 1 ? 'tab' : 'tabs'}`
+                                            : ''}
+                                        </div>
+                                      </div>
                                     </button>
 
-                                    <div className="flex shrink-0 items-center">
+                                    <div className="flex shrink-0 items-center gap-1.5">
                                       <button
                                         type="button"
                                         onClick={() => openAddSiteForGroup(group.id)}
                                         aria-label={`Add app to ${group.name}`}
-                                        className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-900/[0.06] hover:text-zinc-800 dark:hover:bg-white/[0.08] dark:hover:text-white"
+                                        className="flex h-[26px] w-[26px] items-center justify-center rounded-[8px] bg-zinc-900/[0.06] text-zinc-600 transition-colors hover:bg-zinc-900/10 hover:text-zinc-900 dark:bg-white/[0.1] dark:text-zinc-200 dark:hover:bg-white/[0.16]"
                                       >
                                         <Plus className="h-3.5 w-3.5" />
                                       </button>
@@ -1118,87 +1219,85 @@ export function MobileBrowserFrame({
                                             prev === group.id ? 'all' : group.id
                                           )
                                         }
-                                        aria-label={isSpotlight ? 'Show all spaces' : `Focus ${group.name}`}
-                                        className="flex h-7 w-6 items-center justify-center rounded-full text-zinc-400 transition-colors hover:text-zinc-900 dark:hover:text-white"
+                                        aria-label={isSpotlight ? 'Show all spaces' : `Open ${group.name}`}
+                                        className="inline-flex h-[26px] items-center rounded-[8px] bg-zinc-900/[0.06] px-2 text-[10px] font-bold text-zinc-800 transition-colors hover:bg-zinc-900/10 dark:bg-white/[0.1] dark:text-zinc-100 dark:hover:bg-white/[0.16]"
                                       >
-                                        {isSpotlight ? (
-                                          <X className="h-3.5 w-3.5" />
-                                        ) : (
-                                          <ChevronRight className="h-4 w-4" />
-                                        )}
+                                        {isSpotlight ? '‹ All' : 'Open ›'}
                                       </button>
                                     </div>
                                   </div>
 
-                                  {/* Open 5-Column Icon Row (or 4-col grid when focused) */}
-                                  <div
-                                    className={
-                                      isSpotlight
-                                        ? 'grid grid-cols-4 gap-x-1 gap-y-3.5 px-2.5 pb-3.5 pt-2'
-                                        : 'no-scrollbar flex flex-nowrap items-start overflow-x-auto px-1.5 pb-3 pt-1.5'
-                                    }
-                                  >
-                                    {groupSites.map((site) => (
+                                  {/* Recessed App Tray (all 5 icons fit edge-to-edge with zero clipping) */}
+                                  <div className="mx-1.5 mb-1.5 rounded-[13px] border border-zinc-900/[0.05] bg-zinc-900/[0.04] dark:border-white/[0.07] dark:bg-[#03060C]/45">
+                                    <div
+                                      className={
+                                        isSpotlight
+                                          ? 'grid grid-cols-4 gap-x-1 gap-y-2.5 px-1.5 py-2'
+                                          : 'no-scrollbar flex flex-nowrap items-start overflow-x-auto px-1 py-1.5'
+                                      }
+                                    >
+                                      {groupSites.map((site) => (
+                                        <button
+                                          key={site.id}
+                                          type="button"
+                                          onClick={() => {
+                                            if (homeEditMode) {
+                                              setSelectedManageGroupId(group.id);
+                                              setEditingSiteId(site.id);
+                                              setEditSiteName(site.name);
+                                              setEditSiteUrl(site.url);
+                                              setEditSiteGroupId(site.groupId || group.id);
+                                              setSheet('manageHome');
+                                            } else {
+                                              onOpenQuickSite(site);
+                                            }
+                                          }}
+                                          className={`group flex flex-col items-center gap-1 rounded-xl py-0.5 transition-transform active:scale-95 ${
+                                            isSpotlight ? 'w-full min-w-0' : 'w-1/5 shrink-0'
+                                          }`}
+                                        >
+                                          <div
+                                            className={`rounded-[12px] transition-transform duration-150 group-hover:-translate-y-0.5 ${
+                                              homeEditMode ? 'ring-2 ring-dashed' : ''
+                                            }`}
+                                            style={
+                                              homeEditMode
+                                                ? { ['--tw-ring-color' as string]: config.accentColor }
+                                                : undefined
+                                            }
+                                          >
+                                            <SiteIcon
+                                              name={site.name}
+                                              url={site.url}
+                                              fallbackColor={site.accent}
+                                              className="h-[40px] w-[40px] rounded-[12px]"
+                                            />
+                                          </div>
+                                          <span className="w-full truncate px-0.5 text-center text-[9.5px] font-medium text-zinc-700 dark:text-zinc-300">
+                                            {site.name}
+                                          </span>
+                                        </button>
+                                      ))}
+
                                       <button
-                                        key={site.id}
                                         type="button"
-                                        onClick={() => {
-                                          if (homeEditMode) {
-                                            setSelectedManageGroupId(group.id);
-                                            setEditingSiteId(site.id);
-                                            setEditSiteName(site.name);
-                                            setEditSiteUrl(site.url);
-                                            setEditSiteGroupId(site.groupId || group.id);
-                                            setSheet('manageHome');
-                                          } else {
-                                            onOpenQuickSite(site);
-                                          }
-                                        }}
-                                        className={`group flex flex-col items-center gap-1.5 rounded-xl py-0.5 transition-transform active:scale-95 ${
-                                          isSpotlight ? 'w-full min-w-0' : 'w-1/5 min-w-[60px] shrink-0'
+                                        onClick={() => openAddSiteForGroup(group.id)}
+                                        aria-label={`Add app to ${group.name}`}
+                                        className={`group flex flex-col items-center gap-1 rounded-xl py-0.5 transition-transform active:scale-95 ${
+                                          isSpotlight ? 'w-full min-w-0' : 'w-1/5 shrink-0'
                                         }`}
                                       >
                                         <div
-                                          className={`rounded-[13px] transition-transform duration-150 group-hover:-translate-y-0.5 ${
-                                            homeEditMode ? 'ring-2 ring-dashed' : ''
-                                          }`}
-                                          style={
-                                            homeEditMode
-                                              ? { ['--tw-ring-color' as string]: config.accentColor }
-                                              : undefined
-                                          }
+                                          style={{ borderColor: `${group.color}66` }}
+                                          className="flex h-[40px] w-[40px] items-center justify-center rounded-[12px] border border-dashed text-zinc-400 transition-colors group-hover:text-zinc-700 dark:text-zinc-500 dark:group-hover:text-white"
                                         >
-                                          <SiteIcon
-                                            name={site.name}
-                                            url={site.url}
-                                            fallbackColor={site.accent}
-                                            className="h-[44px] w-[44px] rounded-[13px]"
-                                          />
+                                          <Plus className="h-3.5 w-3.5" />
                                         </div>
-                                        <span className="w-full truncate px-0.5 text-center text-[10px] font-medium text-zinc-700 dark:text-zinc-300">
-                                          {site.name}
+                                        <span className="w-full truncate text-center text-[9.5px] font-medium text-zinc-400 dark:text-zinc-500">
+                                          Add
                                         </span>
                                       </button>
-                                    ))}
-
-                                    <button
-                                      type="button"
-                                      onClick={() => openAddSiteForGroup(group.id)}
-                                      aria-label={`Add app to ${group.name}`}
-                                      className={`group flex flex-col items-center gap-1.5 rounded-xl py-0.5 transition-transform active:scale-95 ${
-                                        isSpotlight ? 'w-full min-w-0' : 'w-1/5 min-w-[60px] shrink-0'
-                                      }`}
-                                    >
-                                      <div
-                                        style={{ borderColor: `${group.color}66` }}
-                                        className="flex h-[44px] w-[44px] items-center justify-center rounded-[13px] border border-dashed text-zinc-400 transition-colors group-hover:text-zinc-700 dark:text-zinc-500 dark:group-hover:text-white"
-                                      >
-                                        <Plus className="h-4 w-4" />
-                                      </div>
-                                      <span className="w-full truncate text-center text-[10px] font-medium text-zinc-400 dark:text-zinc-500">
-                                        Add
-                                      </span>
-                                    </button>
+                                    </div>
                                   </div>
                                 </section>
                               );
@@ -1373,12 +1472,66 @@ export function MobileBrowserFrame({
         {/* Full-Screen Android Recent-Apps Style Horizontal Tab Carousel */}
         {sheet === 'tabs' && (
           <div className="absolute inset-0 z-30 flex flex-col justify-between bg-[#050507]/92 pb-4 pt-2 backdrop-blur-2xl">
+            {/* Account Space Filter Rail inside Recents */}
+            <div className="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto px-3 pb-1.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setSelectedSpaceFilter('all')}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition-all ${
+                  selectedSpaceFilter === 'all'
+                    ? 'bg-zinc-100 text-zinc-950'
+                    : 'border border-[#2A3244] bg-[#1C2230] text-slate-300'
+                }`}
+              >
+                <span>All</span>
+                <span className="font-mono text-[9.5px] opacity-75">{tabs.length}</span>
+              </button>
+              {accountGroups.map((grp) => {
+                const selected = selectedSpaceFilter === grp.id;
+                const count = tabsForSpace(grp.id).length;
+                return (
+                  <button
+                    key={grp.id}
+                    type="button"
+                    onClick={() => setSelectedSpaceFilter(grp.id)}
+                    style={
+                      selected ? { backgroundColor: grp.color, borderColor: grp.color } : undefined
+                    }
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] transition-all ${
+                      selected
+                        ? 'font-bold text-white'
+                        : 'border-[#2A3244] bg-[#1C2230] font-medium text-slate-300'
+                    }`}
+                  >
+                    {!selected && (
+                      <span
+                        style={{ backgroundColor: grp.color }}
+                        className="h-1.5 w-1.5 rounded-full"
+                      />
+                    )}
+                    <span>{grp.isOther ? 'Other' : grp.name}</span>
+                    {count > 0 && <span className="font-mono text-[9.5px] opacity-80">{count}</span>}
+                  </button>
+                );
+              })}
+            </div>
+
             <div
               ref={carouselRef}
               onScroll={handleCarouselScroll}
               className="no-scrollbar flex flex-1 snap-x snap-mandatory items-center gap-4 overflow-x-auto px-9 py-1"
             >
-              {tabs.map((tab) => {
+              {visibleTabs.length === 0 && (
+                <div className="mx-auto flex w-[250px] flex-col items-center justify-center rounded-2xl border border-dashed border-white/15 bg-white/[0.03] px-5 py-8 text-center">
+                  <div className="text-sm font-semibold text-white">
+                    No open tabs in {activeSpaceGroup?.name || 'this space'}
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Tap + New below to start an isolated tab here.
+                  </p>
+                </div>
+              )}
+              {visibleTabs.map((tab) => {
                 const isActive = tab.id === activeTab.id;
                 const isDraggingThis = dragTabId === tab.id;
                 const isClosingThis = closingTabId === tab.id;
@@ -1601,7 +1754,7 @@ export function MobileBrowserFrame({
                 className="no-scrollbar w-full snap-x snap-mandatory overflow-x-auto px-[calc(50%-18px)] py-1.5"
               >
                 <div className="flex w-max items-center gap-1.5">
-                  {tabs.map((tab) => {
+                  {visibleTabs.map((tab) => {
                     const isFocused = tab.id === focusedTabId;
                     const isSeparateProfile = !tab.isIncognito && Boolean(tab.profileId && tab.profileId !== 'default');
                     const badgeColor = tab.isIncognito
@@ -1687,7 +1840,13 @@ export function MobileBrowserFrame({
               <button
                 type="button"
                 onClick={() => {
-                  onCreateTab('', true);
+                  onCreateTab(
+                    '',
+                    true,
+                    undefined,
+                    activeSpaceGroup?.profileId || 'default',
+                    activeSpaceGroup && !activeSpaceGroup.isOther ? activeSpaceGroup.name : ''
+                  );
                   setSheet('none');
                 }}
                 className="flex h-10 flex-1 items-center justify-center gap-1 rounded-full border border-violet-400/40 bg-violet-600/25 px-2 text-[11.5px] font-semibold text-violet-100 transition-colors hover:bg-violet-600/40"
@@ -1699,11 +1858,11 @@ export function MobileBrowserFrame({
               <button
                 type="button"
                 onClick={() => {
-                  onCloseAllTabs();
-                  setSheet('none');
+                  onCloseAllTabs(selectedSpaceFilter);
+                  if (selectedSpaceFilter === 'all') setSheet('none');
                 }}
-                aria-label="Close all tabs"
-                title="Close all tabs"
+                aria-label={activeSpaceGroup ? `Close ${activeSpaceGroup.name} tabs` : 'Close all tabs'}
+                title={activeSpaceGroup ? `Close ${activeSpaceGroup.name} tabs` : 'Close all tabs'}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/20 text-white shadow-xl backdrop-blur-md transition-transform hover:scale-105 hover:bg-white/30 active:scale-95"
               >
                 <X className="h-5 w-5" />
@@ -1712,7 +1871,13 @@ export function MobileBrowserFrame({
               <button
                 type="button"
                 onClick={() => {
-                  onCreateTab('', false);
+                  onCreateTab(
+                    '',
+                    false,
+                    undefined,
+                    activeSpaceGroup?.profileId || 'default',
+                    activeSpaceGroup && !activeSpaceGroup.isOther ? activeSpaceGroup.name : ''
+                  );
                   setSheet('none');
                 }}
                 style={accentBgStyle}
@@ -3153,7 +3318,7 @@ export function MobileBrowserFrame({
             <button
               type="button"
               onClick={() => setSheet((prev) => (prev === 'tabs' ? 'none' : 'tabs'))}
-              aria-label={`Open tabs switcher, ${tabs.length} open`}
+              aria-label={`Open tabs switcher, ${visibleTabs.length} open`}
               title="Tap for tabs · Hold anywhere on bar 0.25s"
               className={`flex h-10 w-9 shrink-0 items-center justify-center rounded-full transition-transform hover:bg-zinc-200/70 dark:hover:bg-white/[0.08] ${
                 isHoldingTabs && showHoldIndicator ? 'scale-95' : 'scale-100'
@@ -3167,7 +3332,7 @@ export function MobileBrowserFrame({
                 }
                 className="flex h-6 w-6 items-center justify-center rounded-lg border-[1.75px] border-zinc-800 text-[10.5px] font-bold text-zinc-900 tabular-nums transition-colors dark:border-zinc-200 dark:text-white"
               >
-                {tabs.length}
+                {visibleTabs.length}
               </span>
             </button>
 

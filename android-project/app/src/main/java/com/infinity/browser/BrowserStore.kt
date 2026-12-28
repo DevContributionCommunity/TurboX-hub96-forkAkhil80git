@@ -83,6 +83,14 @@ class BrowserStore(context: Context) {
         get() = prefs.getBoolean("app_lock_enabled", false)
         set(value) = prefs.edit().putBoolean("app_lock_enabled", value).apply()
 
+    var lastSelectedSpaceId: String
+        get() = prefs.getString("last_selected_space_id", "all")?.ifBlank { "all" } ?: "all"
+        set(value) = prefs.edit().putString("last_selected_space_id", value.ifBlank { "all" }).apply()
+
+    fun commitLastSelectedSpaceId(value: String) {
+        prefs.edit().putString("last_selected_space_id", value.ifBlank { "all" }).commit()
+    }
+
     fun hasAppLockPattern(): Boolean =
         !prefs.getString("app_lock_hash", null).isNullOrBlank() &&
             !prefs.getString("app_lock_salt", null).isNullOrBlank()
