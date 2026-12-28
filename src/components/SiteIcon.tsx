@@ -218,6 +218,27 @@ export function SiteIcon({ name, url, fallbackColor, className = 'h-13 w-13 roun
     );
   }
 
+  if (key.includes('aistudio') || key.includes('ai studio')) {
+    return (
+      <div className={`flex items-center justify-center bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#0B1120] text-white shadow-sm ring-1 ring-white/15 ${className}`}>
+        <svg viewBox="0 0 24 24" className="h-5.5 w-5.5" aria-hidden="true">
+          <defs>
+            <linearGradient id="ryftAiGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#38BDF8" />
+              <stop offset="52%" stopColor="#6366F1" />
+              <stop offset="100%" stopColor="#F97316" />
+            </linearGradient>
+          </defs>
+          <path
+            fill="url(#ryftAiGrad)"
+            d="M12 2.2c.6 4.4 2.4 7.4 6.2 9.8-3.8 2.4-5.6 5.4-6.2 9.8-.6-4.4-2.4-7.4-6.2-9.8 3.8-2.4 5.6-5.4 6.2-9.8z"
+          />
+          <circle cx="18.2" cy="5.8" r="1.4" fill="#FDE047" />
+        </svg>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`flex items-center justify-center text-white font-display text-lg font-bold shadow-sm ${className}`}

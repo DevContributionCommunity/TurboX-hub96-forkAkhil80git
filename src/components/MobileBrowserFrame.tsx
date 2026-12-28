@@ -238,6 +238,8 @@ export function MobileBrowserFrame({
   const [selectedManageGroupId, setSelectedManageGroupId] = useState<string>(
     () => accountGroups[0]?.id || ''
   );
+  const [selectedSpaceFilter, setSelectedSpaceFilter] = useState<string>('all');
+  const [homeEditMode, setHomeEditMode] = useState<boolean>(false);
   const [showNewGroupForm, setShowNewGroupForm] = useState(false);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
@@ -539,12 +541,16 @@ export function MobileBrowserFrame({
   useEffect(() => {
     if (accountGroups.length === 0) {
       setSelectedManageGroupId('');
+      setSelectedSpaceFilter('all');
       return;
     }
     if (!accountGroups.some((g) => g.id === selectedManageGroupId)) {
       setSelectedManageGroupId(accountGroups[0].id);
     }
-  }, [accountGroups, selectedManageGroupId]);
+    if (selectedSpaceFilter !== 'all' && !accountGroups.some((g) => g.id === selectedSpaceFilter)) {
+      setSelectedSpaceFilter('all');
+    }
+  }, [accountGroups, selectedManageGroupId, selectedSpaceFilter]);
 
   const handlePatternComplete = async (pattern: number[]): Promise<'ok' | 'next' | 'error'> => {
     if (!lockOverlayMode) return 'ok';
@@ -693,6 +699,46 @@ export function MobileBrowserFrame({
               )}
 
               <div className="relative space-y-4">
+                {/* Top-Left Accounts Controls (mirrors Android home top bar) */}
+                {homeTemplate === 'accounts' && (
+                  <div className="absolute left-0 top-0 z-10 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setHomeEditMode((prev) => !prev)}
+                      aria-label="Toggle edit mode"
+                      title={homeEditMode ? 'Done editing' : 'Edit apps'}
+                      style={
+                        homeEditMode
+                          ? {
+                              backgroundColor: `${config.accentColor}22`,
+                              borderColor: `${config.accentColor}66`,
+                              color: config.accentColor,
+                            }
+                          : undefined
+                      }
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-900/10 bg-white/80 text-zinc-700 backdrop-blur-md transition-all hover:scale-105 hover:text-zinc-950 active:scale-95 dark:border-white/12 dark:bg-white/[0.08] dark:text-zinc-200 dark:hover:bg-white/[0.14] dark:hover:text-white"
+                    >
+                      {homeEditMode ? <Check className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedManageGroupId(
+                          selectedSpaceFilter !== 'all' ? selectedSpaceFilter : accountGroups[0]?.id || ''
+                        );
+                        setShowNewGroupForm(accountGroups.length === 0);
+                        setConfirmClearAll(false);
+                        setSheet('manageHome');
+                      }}
+                      aria-label="Manage account spaces"
+                      className="flex h-8 items-center gap-1.5 rounded-full border border-zinc-900/10 bg-white/80 px-2.5 text-[11px] font-semibold text-zinc-800 backdrop-blur-md transition-all hover:bg-white active:scale-95 dark:border-white/12 dark:bg-white/[0.08] dark:text-zinc-100 dark:hover:bg-white/[0.14]"
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5" />
+                      <span>Spaces</span>
+                    </button>
+                  </div>
+                )}
+
                 {/* Top-Right Home Actions: Dark/Light Toggle + Settings Gear */}
                 <div className="absolute right-0 top-0 z-10 flex items-center gap-1.5">
                   <button
@@ -943,18 +989,21 @@ export function MobileBrowserFrame({
                     </div>
                   </div>
                 ) : (
-                  /* Accounts / Groups Template (Optional — enabled inside Settings → Home Template) */
-                  <div className="space-y-3.5 pt-1">
+                  /* Accounts / Spaces Deck Template */
+                  <div className="space-y-3 pt-0.5">
                     {accountGroups.length === 0 ? (
-                      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300/70 bg-white/70 px-5 py-9 text-center dark:border-white/15 dark:bg-[#0E1523]/80">
-                        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-500/15 text-cyan-400">
+                      <div className="flex flex-col items-center justify-center rounded-[24px] border border-dashed border-zinc-300/90 bg-white/80 px-5 py-9 text-center backdrop-blur-md dark:border-white/15 dark:bg-[#10131C]/85">
+                        <div
+                          className="flex h-12 w-12 items-center justify-center rounded-[18px] text-white shadow-md"
+                          style={accentBgStyle}
+                        >
                           <Plus className="h-5 w-5" />
                         </div>
-                        <h3 className="mt-3 font-display text-sm font-bold text-slate-900 dark:text-white">
-                          Clean Home — No tabs yet
+                        <h3 className="mt-3.5 font-display text-[15px] font-bold text-zinc-900 dark:text-white">
+                          No Account Spaces yet
                         </h3>
-                        <p className="mt-1 max-w-[230px] text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                          Create your own account tabs and add only the apps you use.
+                        <p className="mt-1 max-w-[230px] text-[11.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                          Create isolated spaces for your accounts and pin only the apps you use.
                         </p>
                         <button
                           type="button"
@@ -965,135 +1014,300 @@ export function MobileBrowserFrame({
                             setSheet('manageHome');
                           }}
                           style={accentBgStyle}
-                          className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-sm"
+                          className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-sm transition-transform active:scale-95"
                         >
                           <Plus className="h-3.5 w-3.5" />
-                          <span>Create Account Tab</span>
+                          <span>Create Account Space</span>
                         </button>
                         <button
                           type="button"
                           onClick={onRestoreDefaults}
-                          className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
+                          className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
                         >
                           <RotateCcw className="h-3 w-3" />
-                          <span>Restore default tabs</span>
+                          <span>Restore default spaces</span>
                         </button>
                       </div>
-                    ) : accountGroups.map((group) => {
-                      const otherGroup = accountGroups.find((g) => g.isOther || g.id === 'grp-other');
-                      const groupSites = quickSites.filter((s) => {
-                        if (s.groupId === group.id) return true;
-                        if (!s.groupId && otherGroup && group.id === otherGroup.id) return true;
-                        return false;
-                      });
-                      return (
-                        <div key={group.id} className="relative">
-                          <div className="flex items-end">
-                            <div
-                              style={{
-                                borderColor: `${group.color}CC`,
-                                boxShadow: `0 -2px 12px ${group.color}33`,
-                              }}
-                              className="relative z-10 -mb-[1px] inline-flex max-w-[68%] items-center rounded-t-[13px] border border-b-0 bg-white/90 px-3.5 py-1 text-slate-900 dark:bg-[#0D1320] dark:text-white"
-                            >
-                              <span
-                                aria-hidden="true"
-                                className="mr-1.5 h-2 w-2 shrink-0 rounded-full"
-                                style={{ backgroundColor: group.color }}
-                              />
-                              <span className="truncate text-[12px] font-semibold tracking-tight">
-                                {group.name}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div
-                            style={{
-                              borderColor: `${group.color}CC`,
-                              boxShadow: `0 0 18px ${group.color}29, inset 0 1px 0 ${group.color}33`,
-                            }}
-                            className="relative overflow-hidden rounded-b-[18px] rounded-tr-[18px] border bg-white/85 px-2.5 py-2.5 backdrop-blur-md dark:bg-[#0E1523]/90"
+                    ) : (
+                      <>
+                        {/* Interactive Space Focus Switcher Rail */}
+                        <div className="no-scrollbar -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedSpaceFilter('all')}
+                            className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[11.5px] font-semibold whitespace-nowrap transition-all active:scale-95 ${
+                              selectedSpaceFilter === 'all'
+                                ? 'bg-zinc-900 text-white shadow-sm dark:bg-white dark:text-zinc-950'
+                                : 'bg-zinc-900/[0.05] text-zinc-600 hover:bg-zinc-900/[0.09] dark:bg-white/[0.06] dark:text-zinc-300 dark:hover:bg-white/[0.11]'
+                            }`}
                           >
-                            <div className="no-scrollbar flex flex-nowrap items-start gap-2 overflow-x-auto pb-0.5">
-                              {groupSites.map((site) => (
-                                <button
-                                  key={site.id}
-                                  type="button"
-                                  onClick={() => onOpenQuickSite(site)}
-                                  className="group flex w-[60px] shrink-0 flex-col items-center gap-1 rounded-xl p-0.5 transition-transform active:scale-95"
-                                >
-                                  <div
-                                    className="rounded-[15px] p-[1.5px]"
-                                    style={{
-                                      background: `linear-gradient(135deg, ${group.color}66, rgba(255,255,255,0.12))`,
-                                    }}
-                                  >
-                                    <SiteIcon
-                                      name={site.name}
-                                      url={site.url}
-                                      fallbackColor={site.accent}
-                                      className="h-[48px] w-[48px] rounded-[13.5px] transition-transform group-hover:-translate-y-0.5"
-                                    />
-                                  </div>
-                                  <span className="w-full truncate text-center text-[10px] font-medium text-slate-800 dark:text-slate-200">
-                                    {site.name}
-                                  </span>
-                                </button>
-                              ))}
-
+                            <span>All</span>
+                            <span className="font-mono text-[10px] opacity-70 tabular-nums">
+                              {accountGroups.length}
+                            </span>
+                          </button>
+                          {accountGroups.map((grp, idx) => {
+                            const isSelected = selectedSpaceFilter === grp.id;
+                            const isOtherGrp = grp.isOther || grp.id === 'grp-other';
+                            return (
                               <button
+                                key={grp.id}
                                 type="button"
-                                onClick={() => openAddSiteForGroup(group.id)}
-                                aria-label={`Add app to ${group.name}`}
-                                className="group flex w-[60px] shrink-0 flex-col items-center gap-1 rounded-xl p-0.5 transition-transform active:scale-95"
+                                onClick={() =>
+                                  setSelectedSpaceFilter((prev) => (prev === grp.id ? 'all' : grp.id))
+                                }
+                                style={
+                                  isSelected
+                                    ? {
+                                        backgroundColor: grp.color,
+                                        boxShadow: `0 6px 16px -6px ${grp.color}B3`,
+                                      }
+                                    : undefined
+                                }
+                                className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[11.5px] font-semibold whitespace-nowrap transition-all active:scale-95 ${
+                                  isSelected
+                                    ? 'text-white'
+                                    : 'bg-zinc-900/[0.05] text-zinc-700 hover:bg-zinc-900/[0.09] dark:bg-white/[0.06] dark:text-zinc-200 dark:hover:bg-white/[0.11]'
+                                }`}
                               >
-                                <div
-                                  style={{ borderColor: `${group.color}80` }}
-                                  className="flex h-[51px] w-[51px] items-center justify-center rounded-[15px] border border-dashed bg-slate-900/5 text-slate-600 transition-colors group-hover:bg-slate-900/10 dark:bg-white/[0.04] dark:text-slate-300 dark:group-hover:bg-white/[0.09] dark:group-hover:text-white"
-                                >
-                                  <Plus className="h-5 w-5" />
-                                </div>
-                                <span className="w-full truncate text-center text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                                  Add
+                                <span className="font-mono text-[10px] font-bold opacity-80 tabular-nums">
+                                  {isOtherGrp ? '∞' : String(idx + 1).padStart(2, '0')}
                                 </span>
+                                <span className="max-w-[92px] truncate">{grp.name}</span>
                               </button>
-                            </div>
-                          </div>
+                            );
+                          })}
                         </div>
-                      );
-                    })}
+
+                        {homeEditMode && (
+                          <div className="flex items-center justify-between rounded-xl bg-zinc-900/[0.04] px-3 py-2 text-[11px] font-medium text-zinc-600 dark:bg-white/[0.06] dark:text-zinc-300">
+                            <span>Edit mode · Tap any app to customize</span>
+                            <button
+                              type="button"
+                              onClick={() => setHomeEditMode(false)}
+                              style={accentStyle}
+                              className="font-semibold"
+                            >
+                              Done
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Sculptural Split-Header Space Deck Cards */}
+                        <div className="space-y-3">
+                          {accountGroups
+                            .filter(
+                              (g) => selectedSpaceFilter === 'all' || g.id === selectedSpaceFilter
+                            )
+                            .map((group) => {
+                              const originalIdx = accountGroups.findIndex((g) => g.id === group.id);
+                              const isOtherGrp = group.isOther || group.id === 'grp-other';
+                              const otherGroup = accountGroups.find(
+                                (g) => g.isOther || g.id === 'grp-other'
+                              );
+                              const groupSites = quickSites.filter((s) => {
+                                if (s.groupId === group.id) return true;
+                                if (!s.groupId && otherGroup && group.id === otherGroup.id)
+                                  return true;
+                                return false;
+                              });
+                              const isSpotlight = selectedSpaceFilter === group.id;
+                              const spaceCode = isOtherGrp
+                                ? '∞'
+                                : String(originalIdx + 1).padStart(2, '0');
+
+                              return (
+                                <section
+                                  key={group.id}
+                                  className="overflow-hidden rounded-[24px] bg-white/90 shadow-[0_10px_28px_-14px_rgba(15,23,42,0.16)] ring-1 ring-zinc-900/[0.06] backdrop-blur-xl transition-all dark:bg-[#10141E]/90 dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.72)] dark:ring-white/[0.08]"
+                                >
+                                  {/* Atmospheric Tinted Deck Header */}
+                                  <div
+                                    style={{
+                                      background: isDark
+                                        ? `linear-gradient(125deg, ${group.color}36 0%, ${group.color}12 52%, transparent 100%)`
+                                        : `linear-gradient(125deg, ${group.color}20 0%, ${group.color}0A 54%, transparent 100%)`,
+                                    }}
+                                    className="flex items-center justify-between gap-2.5 px-3.5 pb-2.5 pt-3"
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedSpaceFilter((prev) =>
+                                          prev === group.id ? 'all' : group.id
+                                        )
+                                      }
+                                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition-opacity active:opacity-80"
+                                    >
+                                      <div
+                                        style={{
+                                          background: `linear-gradient(145deg, ${group.color}, ${group.color}CC)`,
+                                          boxShadow: `0 6px 14px -6px ${group.color}B0`,
+                                        }}
+                                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px] font-mono text-[12px] font-bold text-white tabular-nums"
+                                      >
+                                        {spaceCode}
+                                      </div>
+                                      <div className="min-w-0 flex-1">
+                                        <div className="truncate font-display text-[14.5px] font-bold leading-tight tracking-tight text-zinc-950 dark:text-white">
+                                          {group.name}
+                                        </div>
+                                        <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px] font-medium text-zinc-500 dark:text-zinc-400">
+                                          <span className="tabular-nums">
+                                            {groupSites.length}{' '}
+                                            {groupSites.length === 1 ? 'app' : 'apps'}
+                                          </span>
+                                          <span aria-hidden="true">·</span>
+                                          <span>{isOtherGrp ? 'Shared web' : 'Isolated login'}</span>
+                                        </div>
+                                      </div>
+                                    </button>
+
+                                    <div className="flex shrink-0 items-center gap-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => openAddSiteForGroup(group.id)}
+                                        aria-label={`Add app to ${group.name}`}
+                                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900/[0.06] text-zinc-700 transition-colors hover:bg-zinc-900/[0.11] dark:bg-white/[0.08] dark:text-zinc-200 dark:hover:bg-white/[0.16]"
+                                      >
+                                        <Plus className="h-3.5 w-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setSelectedSpaceFilter((prev) =>
+                                            prev === group.id ? 'all' : group.id
+                                          )
+                                        }
+                                        aria-label={
+                                          isSpotlight
+                                            ? `Show all spaces`
+                                            : `Focus ${group.name}`
+                                        }
+                                        className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-zinc-900/[0.06] px-2 text-[10.5px] font-semibold text-zinc-700 transition-colors hover:bg-zinc-900/[0.11] dark:bg-white/[0.08] dark:text-zinc-200 dark:hover:bg-white/[0.16]"
+                                      >
+                                        <span>{isSpotlight ? 'All' : 'Open'}</span>
+                                        <ChevronRight
+                                          className={`h-3 w-3 transition-transform ${
+                                            isSpotlight ? 'rotate-180' : ''
+                                          }`}
+                                        />
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {/* Recessed App Tray (Swipe row in All view, 4-col grid in Focus view) */}
+                                  <div className="px-2.5 pb-2.5">
+                                    <div
+                                      className={`rounded-[18px] bg-zinc-950/[0.03] px-2 py-2.5 dark:bg-white/[0.035] ${
+                                        isSpotlight
+                                          ? 'grid grid-cols-4 gap-x-1.5 gap-y-3.5'
+                                          : 'no-scrollbar flex flex-nowrap items-start gap-1.5 overflow-x-auto'
+                                      }`}
+                                    >
+                                      {groupSites.map((site) => (
+                                        <button
+                                          key={site.id}
+                                          type="button"
+                                          onClick={() => {
+                                            if (homeEditMode) {
+                                              setSelectedManageGroupId(group.id);
+                                              setEditingSiteId(site.id);
+                                              setEditSiteName(site.name);
+                                              setEditSiteUrl(site.url);
+                                              setEditSiteGroupId(site.groupId || group.id);
+                                              setSheet('manageHome');
+                                            } else {
+                                              onOpenQuickSite(site);
+                                            }
+                                          }}
+                                          className={`group flex flex-col items-center gap-1.5 rounded-xl p-0.5 transition-transform active:scale-95 ${
+                                            isSpotlight ? 'w-full min-w-0' : 'w-[60px] shrink-0'
+                                          }`}
+                                        >
+                                          <div
+                                            className={`relative rounded-[16px] transition-transform duration-150 group-hover:-translate-y-0.5 ${
+                                              homeEditMode ? 'ring-2 ring-dashed' : ''
+                                            }`}
+                                            style={
+                                              homeEditMode
+                                                ? { ['--tw-ring-color' as string]: config.accentColor }
+                                                : undefined
+                                            }
+                                          >
+                                            <SiteIcon
+                                              name={site.name}
+                                              url={site.url}
+                                              fallbackColor={site.accent}
+                                              className="h-[48px] w-[48px] rounded-[16px] shadow-[0_6px_14px_-6px_rgba(15,23,42,0.28)]"
+                                            />
+                                          </div>
+                                          <span className="w-full truncate text-center text-[10.5px] font-medium text-zinc-800 dark:text-zinc-200">
+                                            {site.name}
+                                          </span>
+                                        </button>
+                                      ))}
+
+                                      <button
+                                        type="button"
+                                        onClick={() => openAddSiteForGroup(group.id)}
+                                        aria-label={`Add app to ${group.name}`}
+                                        className={`group flex flex-col items-center gap-1.5 rounded-xl p-0.5 transition-transform active:scale-95 ${
+                                          isSpotlight ? 'w-full min-w-0' : 'w-[60px] shrink-0'
+                                        }`}
+                                      >
+                                        <div
+                                          style={{ borderColor: `${group.color}66` }}
+                                          className="flex h-[48px] w-[48px] items-center justify-center rounded-[16px] border border-dashed bg-white/60 text-zinc-500 transition-colors group-hover:bg-white dark:bg-white/[0.04] dark:text-zinc-400 dark:group-hover:bg-white/[0.09] dark:group-hover:text-white"
+                                        >
+                                          <Plus className="h-4.5 w-4.5" />
+                                        </div>
+                                        <span className="w-full truncate text-center text-[10.5px] font-medium text-zinc-500 dark:text-zinc-400">
+                                          Add
+                                        </span>
+                                      </button>
+                                    </div>
+                                  </div>
+                                </section>
+                              );
+                            })}
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
 
                 {/* Recent Activity / Bookmarks Strip */}
                 {(bookmarks.length > 0 || history.length > 0) && (
                   <div className="space-y-2 pt-1">
-                    <div className="px-1 text-[11px] font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+                    <div className="px-1 text-[11px] font-semibold tracking-wide text-zinc-500 dark:text-zinc-400">
                       {bookmarks.length > 0 ? 'Pinned Bookmarks' : 'Recently Visited'}
                     </div>
-                    <div className="space-y-1.5">
-                      {(bookmarks.length > 0 ? bookmarks : history).slice(0, 2).map((item) => (
+                    <div className="overflow-hidden rounded-[20px] bg-white/90 ring-1 ring-zinc-900/[0.06] backdrop-blur-xl dark:bg-[#10141E]/90 dark:ring-white/[0.08]">
+                      {(bookmarks.length > 0 ? bookmarks : history).slice(0, 2).map((item, idx) => (
                         <button
                           key={item.id}
                           type="button"
                           onClick={() => onNavigate(item.url)}
-                          className="flex min-h-[46px] w-full items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white px-3 text-left transition-colors hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131A26] dark:hover:bg-[#1B2434]"
+                          className={`flex min-h-[50px] w-full items-center justify-between gap-2.5 px-3 text-left transition-colors hover:bg-zinc-900/[0.03] dark:hover:bg-white/[0.05] ${
+                            idx > 0 ? 'border-t border-zinc-900/[0.06] dark:border-white/[0.06]' : ''
+                          }`}
                         >
                           <SiteIcon
                             name={item.title}
                             url={item.url}
                             fallbackColor={config.accentColor}
-                            className="h-7.5 w-7.5 shrink-0 rounded-xl [&>svg]:h-4 [&>svg]:w-4 [&>span]:text-sm"
+                            className="h-8 w-8 shrink-0 rounded-[11px] [&>svg]:h-4 [&>svg]:w-4 [&>span]:text-sm"
                           />
                           <div className="min-w-0 flex-1 pr-1">
-                            <div className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                            <div className="truncate text-xs font-semibold text-zinc-900 dark:text-white">
                               {item.title}
                             </div>
-                            <div className="truncate font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                            <div className="truncate font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
                               {getDisplayHost(item.url)}
                             </div>
                           </div>
-                          <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                          <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
                         </button>
                       ))}
                     </div>
