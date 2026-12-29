@@ -121,6 +121,7 @@
 
                     <!-- Top-Right Home Actions: Dark/Light Toggle + Settings Gear (Home Screen ONLY) -->
                     <LinearLayout
+                        android:id="@+id/homeTopRightBar"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_gravity="top|end"
@@ -156,6 +157,7 @@
                     </LinearLayout>
 
                     <LinearLayout
+                        android:id="@+id/homeContentColumn"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
@@ -166,6 +168,7 @@
 
                         <!-- Infinity Next-Gen Centered Brand Hero -->
                         <LinearLayout
+                            android:id="@+id/homeDefaultHero"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:gravity="center"
@@ -278,17 +281,17 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <!-- Bare 3-Dot Site Menu (Bottom-Left, OUTSIDE the pill card, visible ONLY on webpages) -->
+                <!-- Bare Vertical 3-Dot Site Menu (Bottom-Left, OUTSIDE the pill card, visible ONLY on webpages) -->
                 <ImageButton
                     android:id="@+id/btnPageMenu"
-                    android:layout_width="34dp"
+                    android:layout_width="24dp"
                     android:layout_height="44dp"
-                    android:layout_marginEnd="4dp"
+                    android:layout_marginEnd="2dp"
                     android:background="@android:color/transparent"
                     android:contentDescription="Site options"
-                    android:paddingStart="4dp"
+                    android:paddingStart="0dp"
                     android:paddingTop="10dp"
-                    android:paddingEnd="4dp"
+                    android:paddingEnd="0dp"
                     android:paddingBottom="10dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_nav_menu"

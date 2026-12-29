@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -29,9 +30,16 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -42,12 +50,15 @@ import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -170,15 +181,22 @@ object InstaStoryMusicUi {
         onPauseBackgroundAudio()
         val dialog = Dialog(activity, android.R.style.Theme_Translucent_NoTitleBar)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        @Suppress("DEPRECATION")
-        dialog.window?.setSoftInputMode(
-            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
-                WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
-        )
+        dialog.window?.let { win ->
+            win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            win.setGravity(Gravity.FILL)
+            win.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+            WindowCompat.setDecorFitsSystemWindows(win, false)
+            // ADJUST_NOTHING prevents Android OEMs from panning the whole Dialog upward and hiding the search bar
+            win.setSoftInputMode(
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or
+                    WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+            )
+        }
 
         var previewPlayer: MediaPlayer? = null
+        var previewWebView: WebView? = null
+        var isWebPreviewActive = false
         var previewSongId: String? = null
         var previewSong: StorySongItem? = null
         var previewLoadingId: String? = null
@@ -197,6 +215,17 @@ object InstaStoryMusicUi {
             } catch (_: Exception) {
             }
             previewPlayer = null
+            previewWebView?.let { wv ->
+                try {
+                    wv.stopLoading()
+                    wv.loadUrl("about:blank")
+                    (wv.parent as? ViewGroup)?.removeView(wv)
+                    wv.destroy()
+                } catch (_: Exception) {
+                }
+            }
+            previewWebView = null
+            isWebPreviewActive = false
             previewSongId = null
             previewLoadingId = null
             isPreviewPlaying = false
@@ -444,14 +473,24 @@ object InstaStoryMusicUi {
         backdrop.addView(sheetFrame)
         dialog.setContentView(backdrop)
 
-        // Keep Search bar + Tabs pinned cleanly below status bar & above keyboard when IME opens
-        ViewCompat.setOnApplyWindowInsetsListener(backdrop) { v, insets ->
-            val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime())
-            val sysInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            val imeOpen = imeInsets.bottom > dp(activity, 80)
-            v.setPadding(0, sysInsets.top + dp(activity, 6), 0, max(imeInsets.bottom, sysInsets.bottom))
+        // Lock Search bar + Tabs strictly between status bar & keyboard across ALL Android OEMs
+        var lastImeInsetBottom = 0
+        var lastSysTop = 0
+        var lastSysBottom = 0
+        val activityRoot = activity.window.decorView
+
+        fun applySheetBounds() {
+            val rect = Rect()
+            activityRoot.getWindowVisibleDisplayFrame(rect)
+            val screenH = activity.resources.displayMetrics.heightPixels
+            val globalImeBottom = (screenH - rect.bottom).coerceAtLeast(0)
+            val effectiveImeBottom = max(lastImeInsetBottom, globalImeBottom)
+            val safeTop = max(lastSysTop, rect.top)
+            val imeOpen = effectiveImeBottom > dp(activity, 90)
+            backdrop.setPadding(0, safeTop + dp(activity, 4), 0, max(effectiveImeBottom, lastSysBottom))
             val sfLp = sheetFrame.layoutParams as FrameLayout.LayoutParams
-            val targetH = if (imeOpen) FrameLayout.LayoutParams.MATCH_PARENT else sheetHeight
+            val availH = (screenH - safeTop - max(effectiveImeBottom, lastSysBottom) - dp(activity, 4)).coerceAtLeast(dp(activity, 240))
+            val targetH = if (imeOpen) availH else min(sheetHeight, availH)
             if (sfLp.height != targetH) {
                 sfLp.height = targetH
                 sheetFrame.layoutParams = sfLp
@@ -462,9 +501,24 @@ object InstaStoryMusicUi {
                 mbLp.bottomMargin = targetBottom
                 miniBar.layoutParams = mbLp
             }
+            handleWrap.setPadding(0, dp(activity, if (imeOpen) 6 else 10), 0, dp(activity, if (imeOpen) 4 else 8))
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(backdrop) { _, insets ->
+            val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val sysInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            lastImeInsetBottom = imeInsets.bottom
+            lastSysTop = sysInsets.top
+            lastSysBottom = sysInsets.bottom
+            applySheetBounds()
             insets
         }
+        val globalLayoutListener = ViewTreeObserver.OnGlobalLayoutListener {
+            if (dialog.isShowing) applySheetBounds()
+        }
+        activityRoot.viewTreeObserver.addOnGlobalLayoutListener(globalLayoutListener)
         ViewCompat.requestApplyInsets(backdrop)
+        backdrop.post { applySheetBounds() }
 
         lateinit var renderSongList: (List<StorySongItem>) -> Unit
 
@@ -501,6 +555,8 @@ object InstaStoryMusicUi {
                 else -> "Apple 30s Free"
             }
         }
+
+        lateinit var webPreviewFn: (StorySongItem) -> Unit
 
         fun startStreamPlayback(song: StorySongItem, uriOrUrl: String, isLocal: Boolean) {
             onPauseBackgroundAudio()
@@ -543,37 +599,166 @@ object InstaStoryMusicUi {
                     }
                     setOnErrorListener { _, _, _ ->
                         if (previewSongId == song.id) {
-                            previewLoadingId = null
-                            isPreviewPlaying = false
-                            updateMiniBar()
-                            renderSongList(currentDisplayedTracks)
-                            Toast.makeText(activity, "Preview unavailable", Toast.LENGTH_SHORT).show()
+                            if (song.source == "yt" && song.ytVideoId.isNotBlank()) {
+                                ytStreamUrlCache.remove(song.ytVideoId)
+                                webPreviewFn(song)
+                            } else {
+                                previewLoadingId = null
+                                isPreviewPlaying = false
+                                updateMiniBar()
+                                renderSongList(currentDisplayedTracks)
+                                Toast.makeText(activity, "Preview unavailable", Toast.LENGTH_SHORT).show()
+                            }
                         }
                         true
                     }
                     prepareAsync()
                 }
             } catch (_: Exception) {
+                if (song.source == "yt" && song.ytVideoId.isNotBlank()) {
+                    ytStreamUrlCache.remove(song.ytVideoId)
+                    webPreviewFn(song)
+                } else {
+                    previewLoadingId = null
+                    isPreviewPlaying = false
+                    updateMiniBar()
+                    renderSongList(currentDisplayedTracks)
+                }
+            }
+        }
+
+        fun startWebStreamPreview(song: StorySongItem) {
+            onPauseBackgroundAudio()
+            releasePreview()
+            previewSong = song
+            previewSongId = song.id
+            previewLoadingId = song.id
+            isWebPreviewActive = true
+            updateMiniBar()
+            renderSongList(currentDisplayedTracks)
+            try {
+                val wv = WebView(activity).apply {
+                    alpha = 0f
+                    isClickable = false
+                    isFocusable = false
+                    layoutParams = FrameLayout.LayoutParams(1, 1, Gravity.BOTTOM or Gravity.START)
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    settings.cacheMode = WebSettings.LOAD_DEFAULT
+                    settings.userAgentString = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+                    addJavascriptInterface(object {
+                        @JavascriptInterface
+                        fun onState(state: String) {
+                            mainHandler.post {
+                                if (!dialog.isShowing || previewSongId != song.id) return@post
+                                when (state) {
+                                    "playing" -> {
+                                        previewLoadingId = null
+                                        isPreviewPlaying = true
+                                    }
+                                    "paused" -> {
+                                        previewLoadingId = null
+                                        isPreviewPlaying = false
+                                    }
+                                }
+                                updateMiniBar()
+                                renderSongList(currentDisplayedTracks)
+                            }
+                        }
+                    }, "StoryPreviewBridge")
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                            if (request != null && AdBlockEngine.shouldBlock(request)) {
+                                return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                            }
+                            return null
+                        }
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            val js = """
+                                (function(){
+                                  function kick(){
+                                    var v = document.querySelector('video');
+                                    if (!v) return false;
+                                    v.muted = false;
+                                    v.volume = 1;
+                                    if (!v.__tbHooked){
+                                      v.__tbHooked = true;
+                                      v.addEventListener('playing', function(){ try{StoryPreviewBridge.onState('playing');}catch(e){} });
+                                      v.addEventListener('pause', function(){ try{StoryPreviewBridge.onState('paused');}catch(e){} });
+                                    }
+                                    var p = v.play();
+                                    if (p && p.then) { p.then(function(){ try{StoryPreviewBridge.onState('playing');}catch(e){} }).catch(function(){}); }
+                                    return true;
+                                  }
+                                  var n = 0;
+                                  var t = setInterval(function(){
+                                    n++;
+                                    var skip = document.querySelector('.ytp-ad-skip-button, .ytp-skip-ad-button');
+                                    if (skip) skip.click();
+                                    var unmute = document.querySelector('.ytp-unmute');
+                                    if (unmute) unmute.click();
+                                    if (kick() && n > 10) clearInterval(t);
+                                    if (n > 24) clearInterval(t);
+                                  }, 450);
+                                })();
+                            """.trimIndent()
+                            view?.evaluateJavascript(js, null)
+                        }
+                    }
+                    loadUrl("https://m.youtube.com/watch?v=${song.ytVideoId}&autoplay=1")
+                }
+                previewWebView = wv
+                backdrop.addView(wv)
+                // Safety clear spinner after 10s if network is dead
+                mainHandler.postDelayed({
+                    if (dialog.isShowing && previewSongId == song.id && previewLoadingId == song.id) {
+                        previewLoadingId = null
+                        updateMiniBar()
+                        renderSongList(currentDisplayedTracks)
+                    }
+                }, 10_000L)
+            } catch (_: Exception) {
                 previewLoadingId = null
                 isPreviewPlaying = false
+                isWebPreviewActive = false
                 updateMiniBar()
                 renderSongList(currentDisplayedTracks)
             }
         }
 
+        webPreviewFn = { s -> startWebStreamPreview(s) }
+
         fun togglePreview(song: StorySongItem) {
-            if (previewSongId == song.id && previewPlayer != null && previewLoadingId == null) {
-                val mp = previewPlayer ?: return
-                if (isPreviewPlaying) {
-                    try { mp.pause() } catch (_: Exception) {}
-                    isPreviewPlaying = false
-                } else {
-                    try { mp.start() } catch (_: Exception) {}
-                    isPreviewPlaying = true
+            // Pause / Resume currently active song (MediaPlayer OR WebView streamer)
+            if (previewSongId == song.id && previewLoadingId == null) {
+                if (isWebPreviewActive && previewWebView != null) {
+                    if (isPreviewPlaying) {
+                        previewWebView?.evaluateJavascript("var v=document.querySelector('video');if(v)v.pause();", null)
+                        isPreviewPlaying = false
+                    } else {
+                        onPauseBackgroundAudio()
+                        previewWebView?.evaluateJavascript("var v=document.querySelector('video');if(v){v.muted=false;v.play();}", null)
+                        isPreviewPlaying = true
+                    }
+                    updateMiniBar()
+                    renderSongList(currentDisplayedTracks)
+                    return
                 }
-                updateMiniBar()
-                renderSongList(currentDisplayedTracks)
-                return
+                val mp = previewPlayer
+                if (mp != null) {
+                    if (isPreviewPlaying) {
+                        try { mp.pause() } catch (_: Exception) {}
+                        isPreviewPlaying = false
+                    } else {
+                        onPauseBackgroundAudio()
+                        try { mp.start() } catch (_: Exception) {}
+                        isPreviewPlaying = true
+                    }
+                    updateMiniBar()
+                    renderSongList(currentDisplayedTracks)
+                    return
+                }
             }
 
             when (song.source) {
@@ -591,6 +776,7 @@ object InstaStoryMusicUi {
                         startStreamPlayback(song, cachedUrl, isLocal = false)
                         return
                     }
+                    // Instant streaming preview via InnerTube (0.4s) -> headless WebView fallback (~1s). ZERO download until → is tapped!
                     onPauseBackgroundAudio()
                     releasePreview()
                     previewSong = song
@@ -599,26 +785,14 @@ object InstaStoryMusicUi {
                     updateMiniBar()
                     renderSongList(currentDisplayedTracks)
                     Thread {
-                        val (resolved, errMsg) = resolveYouTubeAudioUrl(activity.applicationContext, song.ytVideoId)
+                        val (directUrl, _) = resolveYouTubeAudioFastInnerTube(song.ytVideoId)
                         mainHandler.post {
                             if (!dialog.isShowing || previewSongId != song.id) return@post
-                            if (!resolved.isNullOrBlank()) {
-                                ytStreamUrlCache[song.ytVideoId] = resolved
-                                startStreamPlayback(song, resolved, isLocal = false)
+                            if (!directUrl.isNullOrBlank()) {
+                                ytStreamUrlCache[song.ytVideoId] = directUrl
+                                startStreamPlayback(song, directUrl, isLocal = false)
                             } else {
-                                previewLoadingId = null
-                                isPreviewPlaying = false
-                                updateMiniBar()
-                                renderSongList(currentDisplayedTracks)
-                                if (isYtUpdateRequiredError(errMsg)) {
-                                    showYtUpdateDialog(activity) {
-                                        if (dialog.isShowing) {
-                                            togglePreview(song)
-                                        }
-                                    }
-                                } else {
-                                    Toast.makeText(activity, "Tap → below to add & trim", Toast.LENGTH_SHORT).show()
-                                }
+                                startWebStreamPreview(song)
                             }
                         }
                     }.start()
@@ -922,6 +1096,10 @@ object InstaStoryMusicUi {
         }
 
         dialog.setOnDismissListener {
+            try {
+                activityRoot.viewTreeObserver.removeOnGlobalLayoutListener(globalLayoutListener)
+            } catch (_: Exception) {
+            }
             activePickerRefreshLocal = null
             releasePreview()
         }
@@ -1503,6 +1681,83 @@ object InstaStoryMusicUi {
         } finally {
             try { conn?.disconnect() } catch (_: Exception) {}
         }
+    }
+
+    /**
+     * Ultra-fast direct InnerTube streaming URL resolver (~0.4s, zero Python/yt-dlp, zero file download).
+     * Prefers audio/mp4 (itag 140/139) so MediaPlayer starts streaming almost instantaneously even for long mixes.
+     */
+    private fun resolveYouTubeAudioFastInnerTube(videoId: String): Pair<String?, String?> {
+        if (videoId.isBlank()) return null to null
+        val clients = listOf(
+            Triple("IOS", "19.29.1", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15"),
+            Triple("ANDROID", "19.29.37", "com.google.android.youtube/19.29.37 (Linux; U; Android 13) gzip")
+        )
+        var lastErr: String? = null
+        for ((clientName, clientVersion, ua) in clients) {
+            var conn: HttpURLConnection? = null
+            try {
+                val endpoint = URL("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+                conn = (endpoint.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 3500
+                    readTimeout = 4000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("User-Agent", ua)
+                }
+                val body = JSONObject().apply {
+                    put("videoId", videoId)
+                    put("contentCheckOk", true)
+                    put("racyCheckOk", true)
+                    put("context", JSONObject().apply {
+                        put("client", JSONObject().apply {
+                            put("clientName", clientName)
+                            put("clientVersion", clientVersion)
+                            put("hl", "en")
+                            put("gl", "IN")
+                        })
+                    })
+                }.toString()
+                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+                if (conn.responseCode in 200..299) {
+                    val raw = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val json = JSONObject(raw)
+                    val adaptive = json.optJSONObject("streamingData")?.optJSONArray("adaptiveFormats")
+                    if (adaptive != null) {
+                        var bestUrl: String? = null
+                        var bestScore = -1
+                        for (i in 0 until adaptive.length()) {
+                            val fmt = adaptive.optJSONObject(i) ?: continue
+                            val url = fmt.optString("url")
+                            if (url.isBlank()) continue
+                            val mime = fmt.optString("mimeType")
+                            if (!mime.startsWith("audio/")) continue
+                            val itag = fmt.optInt("itag", 0)
+                            val score = when {
+                                itag == 140 -> 100 // m4a 128k (fastest MediaPlayer compatibility)
+                                mime.contains("audio/mp4") -> 80
+                                itag == 139 -> 70
+                                mime.contains("audio/webm") -> 50
+                                else -> 20
+                            }
+                            if (score > bestScore) {
+                                bestScore = score
+                                bestUrl = url
+                            }
+                        }
+                        if (!bestUrl.isNullOrBlank()) return bestUrl to null
+                    }
+                } else {
+                    lastErr = "HTTP ${conn.responseCode}"
+                }
+            } catch (e: Exception) {
+                lastErr = e.message
+            } finally {
+                try { conn?.disconnect() } catch (_: Exception) {}
+            }
+        }
+        return null to lastErr
     }
 
     private fun resolveYouTubeAudioUrl(appContext: Context, videoId: String): Pair<String?, String?> {

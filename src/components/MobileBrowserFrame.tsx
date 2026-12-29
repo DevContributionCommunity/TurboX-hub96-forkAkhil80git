@@ -22,10 +22,13 @@ import {
   MessageCircle,
   Monitor,
   Moon,
-  MoreHorizontal,
+  MoreVertical,
   Music2,
+  Palette,
   Pencil,
+  Play,
   Plus,
+  Rocket,
   RotateCcw,
   RotateCw,
   Search,
@@ -40,7 +43,12 @@ import {
   Trash2,
   UserPlus,
   X,
+  Zap,
 } from 'lucide-react';
+import cosmicBgImg from '../assets/images/infinity_cosmic_bg_1798512591961.jpg';
+import heroYoutubeImg from '../assets/images/hero_youtube_3d_1798512591420.jpg';
+import ytMusicCardImg from '../assets/images/card_yt_music_bg_1798512591473.jpg';
+import mediaSaverCardImg from '../assets/images/card_media_saver_bg_1798512593309.jpg';
 import type {
   AccountGroup,
   BookmarkItem,
@@ -285,6 +293,7 @@ export function MobileBrowserFrame({
   const [dragTabId, setDragTabId] = useState<string | null>(null);
   const [dragOffsetY, setDragOffsetY] = useState(0);
   const [closingTabId, setClosingTabId] = useState<string | null>(null);
+  const [heroSlideIdx, setHeroSlideIdx] = useState(0);
 
   const holdTimerRef = useRef<number | null>(null);
   const holdShowTimerRef = useRef<number | null>(null);
@@ -714,19 +723,29 @@ export function MobileBrowserFrame({
         {/* Immersive Main Viewport */}
         <div className="relative z-10 flex-1 overflow-y-auto px-4 pb-3 pt-2 no-scrollbar">
           {!hasUrl ? (
-            <div className="relative flex min-h-full flex-col justify-between gap-4">
-              {/* Directional Accent Studio Glow behind Brand (hidden when wallpaper is active) */}
-              {!hasWp && (
-                <div
+            <div className="relative flex min-h-full flex-col justify-between gap-3">
+              {/* Cosmic Nebula Backdrop (default dark simple home) */}
+              {!hasWp && isDark && homeTemplate !== 'accounts' ? (
+                <img
+                  src={cosmicBgImg}
+                  alt=""
                   aria-hidden="true"
-                  className="pointer-events-none absolute -left-10 -right-10 -top-10 h-52 blur-3xl opacity-35"
-                  style={{
-                    background: `radial-gradient(circle at 50% 25%, ${config.accentColor}, transparent 70%)`,
-                  }}
+                  className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-90"
+                  style={{ position: 'absolute', inset: '-44px -16px -12px -16px', width: 'calc(100% + 32px)', height: 'calc(100% + 56px)' }}
                 />
+              ) : (
+                !hasWp && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -left-10 -right-10 -top-10 h-52 blur-3xl opacity-35"
+                    style={{
+                      background: `radial-gradient(circle at 50% 25%, ${config.accentColor}, transparent 70%)`,
+                    }}
+                  />
+                )
               )}
 
-              <div className="relative space-y-4">
+              <div className="relative space-y-3">
                 {/* Top-Left Accounts Controls (mirrors Android home top bar) */}
                 {homeTemplate === 'accounts' && (
                   <div className="absolute left-0 top-0 z-10 flex items-center gap-1.5">
@@ -767,66 +786,123 @@ export function MobileBrowserFrame({
                   </div>
                 )}
 
-                {/* Top-Right Home Actions: Dark/Light Toggle + Settings Gear */}
-                <div className="absolute right-0 top-0 z-10 flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={onToggleTheme}
-                    aria-label="Toggle dark or light theme"
-                    title={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-900/10 bg-white/80 text-zinc-700 backdrop-blur-md transition-all hover:scale-105 hover:text-zinc-950 active:scale-95 dark:border-white/12 dark:bg-white/[0.08] dark:text-zinc-200 dark:hover:bg-white/[0.14] dark:hover:text-white"
-                  >
-                    {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSheet('settings')}
-                    aria-label="Browser settings"
-                    title="Settings"
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-900/10 bg-white/80 text-zinc-700 backdrop-blur-md transition-all hover:scale-105 hover:text-zinc-950 active:scale-95 dark:border-white/12 dark:bg-white/[0.08] dark:text-zinc-200 dark:hover:bg-white/[0.14] dark:hover:text-white"
-                  >
-                    <Settings className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                {/* Next-Gen Sculptural Brand Hero */}
-                <div className="flex flex-col items-center pt-5 text-center">
-                  <div
-                    className="h-14 w-14 overflow-hidden rounded-[20px] bg-[#07080B] ring-1 ring-white/15 transition-transform duration-200 hover:scale-105"
-                    style={{
-                      boxShadow: `0 16px 36px -12px ${config.accentColor}66`,
-                    }}
-                  >
-                    {!logoFailed ? (
-                      <img
-                        src={LOGO_SRC}
-                        alt={`${config.appName} logo`}
-                        referrerPolicy="no-referrer"
-                        onError={() => setLogoFailed(true)}
-                        className="h-full w-full scale-[1.18] object-cover"
-                      />
-                    ) : (
-                      <div
-                        className="flex h-full w-full items-center justify-center font-display text-xl font-extrabold text-white"
-                        style={accentBgStyle}
-                      >
-                        {(config.appName.trim()[0] || 'R').toUpperCase()}
-                      </div>
-                    )}
+                {/* Top-Right Home Actions (Accounts template only — simple template uses compact inline header pill) */}
+                {homeTemplate === 'accounts' && (
+                  <div className="absolute right-0 top-0 z-10 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={onToggleTheme}
+                      aria-label="Toggle dark or light theme"
+                      title={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-900/10 bg-white/80 text-zinc-700 backdrop-blur-md transition-all hover:scale-105 hover:text-zinc-950 active:scale-95 dark:border-white/12 dark:bg-white/[0.08] dark:text-zinc-200 dark:hover:bg-white/[0.14] dark:hover:text-white"
+                    >
+                      {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSheet('settings')}
+                      aria-label="Browser settings"
+                      title="Settings"
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-900/10 bg-white/80 text-zinc-700 backdrop-blur-md transition-all hover:scale-105 hover:text-zinc-950 active:scale-95 dark:border-white/12 dark:bg-white/[0.08] dark:text-zinc-200 dark:hover:bg-white/[0.14] dark:hover:text-white"
+                    >
+                      <Settings className="h-3.5 w-3.5" />
+                    </button>
                   </div>
-                  <h2 className={`mt-3 font-display text-[28px] font-extrabold leading-none tracking-[-0.05em] ${
-                    hasWp ? (isDark ? 'text-white' : 'text-zinc-950') : 'text-zinc-950 dark:text-white'
-                  }`}>
-                    {config.appName.trim() || 'Infinity'}
-                  </h2>
-                  <p className={`mt-1.5 text-[11px] font-medium tracking-wide ${
-                    hasWp ? (isDark ? 'text-zinc-200/85' : 'text-zinc-800') : 'text-zinc-500 dark:text-zinc-400'
-                  }`}>
-                    {activeTab.isIncognito ? 'Private session · Zero trace' : 'Superfast · Private · Ad-Free'}
-                  </p>
-                </div>
+                )}
 
-                {/* Real Working Home Command Search Bar */}
+                {homeTemplate === 'accounts' ? (
+                  <>
+                    {/* Next-Gen Sculptural Brand Hero (Spaces Deck template) */}
+                    <div className="flex flex-col items-center pt-5 text-center">
+                      <div
+                        className="h-14 w-14 overflow-hidden rounded-[20px] bg-[#07080B] ring-1 ring-white/15 transition-transform duration-200 hover:scale-105"
+                        style={{
+                          boxShadow: `0 16px 36px -12px ${config.accentColor}66`,
+                        }}
+                      >
+                        {!logoFailed ? (
+                          <img
+                            src={LOGO_SRC}
+                            alt={`${config.appName} logo`}
+                            referrerPolicy="no-referrer"
+                            onError={() => setLogoFailed(true)}
+                            className="h-full w-full scale-[1.18] object-cover"
+                          />
+                        ) : (
+                          <div
+                            className="flex h-full w-full items-center justify-center font-display text-xl font-extrabold text-white"
+                            style={accentBgStyle}
+                          >
+                            {(config.appName.trim()[0] || 'I').toUpperCase()}
+                          </div>
+                        )}
+                      </div>
+                      <h2 className={`mt-3 font-display text-[28px] font-extrabold leading-none tracking-[-0.05em] ${
+                        hasWp ? (isDark ? 'text-white' : 'text-zinc-950') : 'text-zinc-950 dark:text-white'
+                      }`}>
+                        {config.appName.trim() || 'Infinity'}
+                      </h2>
+                      <p className={`mt-1.5 text-[11px] font-medium tracking-wide ${
+                        hasWp ? (isDark ? 'text-zinc-200/85' : 'text-zinc-800') : 'text-zinc-500 dark:text-zinc-400'
+                      }`}>
+                        {activeTab.isIncognito ? 'Private session · Zero trace' : 'Superfast · Private · Ad-Free'}
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  /* Cosmic Neon Header (Matches User Reference) */
+                  <div className="flex items-center gap-3 pt-1">
+                    <div className="h-[46px] w-[46px] shrink-0 rounded-[14px] bg-gradient-to-br from-blue-500 via-violet-500 to-pink-500 p-[1.5px] shadow-lg shadow-violet-900/40">
+                      <div className="h-full w-full overflow-hidden rounded-[12.5px] bg-[#080914]">
+                        {!logoFailed ? (
+                          <img
+                            src={LOGO_SRC}
+                            alt={`${config.appName} logo`}
+                            referrerPolicy="no-referrer"
+                            onError={() => setLogoFailed(true)}
+                            className="h-full w-full scale-[1.15] object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center font-display text-lg font-extrabold text-white">
+                            ∞
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1">
+                        <h2 className="truncate font-display text-[25px] font-extrabold leading-none tracking-[-0.03em] text-zinc-950 dark:text-white">
+                          {config.appName.trim() || 'Infinity'}
+                        </h2>
+                        <span className="text-[12px] text-amber-400 -mt-2.5" aria-hidden="true">♛</span>
+                      </div>
+                      <p className="mt-1 truncate text-[10.5px] font-medium tracking-wide text-zinc-600 dark:text-violet-200/85">
+                        {activeTab.isIncognito ? 'Private session · Zero trace' : 'Superfast · Private · Ad-Free'}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-0.5 rounded-full border border-zinc-900/10 bg-white/80 px-1.5 py-1 backdrop-blur-md dark:border-violet-500/40 dark:bg-[#121226]/70">
+                      <button
+                        type="button"
+                        onClick={onToggleTheme}
+                        aria-label="Toggle dark or light theme"
+                        className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-700 transition-colors hover:bg-black/5 dark:text-violet-100 dark:hover:bg-white/10"
+                      >
+                        {isDark ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+                      </button>
+                      <span className="h-3.5 w-px bg-zinc-900/15 dark:bg-white/25" />
+                      <button
+                        type="button"
+                        onClick={() => setSheet('settings')}
+                        aria-label="Browser settings"
+                        className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-700 transition-colors hover:bg-black/5 dark:text-violet-100 dark:hover:bg-white/10"
+                      >
+                        <Settings className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Real Working Neon Gradient Search Bar */}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -837,203 +913,305 @@ export function MobileBrowserFrame({
                     }
                     onNavigate(q);
                   }}
-                  className="flex h-11 w-full items-center gap-2 rounded-2xl border border-zinc-900/10 bg-white/85 pl-3.5 pr-2 text-left text-[12.5px] text-zinc-900 shadow-sm backdrop-blur-md transition-all focus-within:border-zinc-900/25 dark:border-white/[0.1] dark:bg-white/[0.06] dark:text-white dark:focus-within:border-white/[0.25]"
+                  className="rounded-full bg-gradient-to-r from-pink-400 via-violet-500 to-sky-400 p-[1.5px] shadow-lg shadow-violet-950/40"
                 >
-                  <Search className="h-3.5 w-3.5 shrink-0" style={accentStyle} />
-                  <input
-                    type="text"
-                    value={addressDraft}
-                    onChange={(e) => setAddressDraft(e.target.value)}
-                    placeholder={`Search ${SEARCH_ENGINES[config.searchEngine].name} or enter URL…`}
-                    className="min-w-0 flex-1 bg-transparent text-[12.5px] text-zinc-900 outline-none placeholder:text-zinc-500 dark:text-white dark:placeholder:text-zinc-400"
-                  />
-                  <button
-                    type="submit"
-                    style={{ color: config.accentColor }}
-                    className="shrink-0 rounded-full bg-[#FF4D2A]/15 px-2.5 py-1 text-[10px] font-bold"
-                  >
-                    GO
-                  </button>
+                  <div className="flex h-11 w-full items-center gap-2 rounded-full bg-white/95 pl-3.5 pr-1.5 dark:bg-[#0C0D1C]/95">
+                    <Search className="h-4 w-4 shrink-0 text-violet-600 dark:text-white" />
+                    <input
+                      type="text"
+                      value={addressDraft}
+                      onChange={(e) => setAddressDraft(e.target.value)}
+                      placeholder={`Search ${SEARCH_ENGINES[config.searchEngine].name} or enter URL…`}
+                      className="min-w-0 flex-1 bg-transparent text-[12.5px] text-zinc-900 outline-none placeholder:text-zinc-500 dark:text-white dark:placeholder:text-zinc-300"
+                    />
+                    <button
+                      type="submit"
+                      className="flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-3.5 py-1.5 text-[11px] font-bold text-white shadow-md shadow-fuchsia-950/40 transition-transform active:scale-95"
+                    >
+                      <Rocket className="h-3 w-3" />
+                      <span>GO</span>
+                    </button>
+                  </div>
                 </form>
 
-                {/* Home Screen Content — Next-Gen Bento Launcher (DEFAULT: simple) */}
-                {homeTemplate !== 'accounts' ? (
-                  <div className="space-y-2.5">
-                    {/* Featured Flagship Duo Cards */}
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('https://music.youtube.com')}
-                        className="group relative flex h-[86px] flex-col justify-between overflow-hidden rounded-[22px] border border-white/15 bg-gradient-to-br from-[#FF1744] via-[#C8102E] to-[#4A0514] p-3.5 text-left shadow-lg shadow-rose-950/30 transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.97]"
-                      >
-                        <div className="flex items-center justify-between">
-                          <Music2 className="h-5 w-5 text-white" />
-                          <ChevronRight className="h-3.5 w-3.5 text-white/70 transition-transform group-hover:translate-x-0.5" />
-                        </div>
-                        <div>
-                          <div className="font-display text-[13.5px] font-bold leading-tight text-white">
-                            YT Music
-                          </div>
-                          <div className="text-[10px] font-medium text-white/75">
-                            Background audio
-                          </div>
-                        </div>
-                      </button>
+                {/* Home Screen Content — Cosmic Neon Launcher (DEFAULT: simple) */}
+                {homeTemplate !== 'accounts' ? (() => {
+                  const slides = [
+                    {
+                      tagL: 'Hot',
+                      tagR: 'Top Pick',
+                      brand: 'YouTube',
+                      titleA: 'Watch ',
+                      titleB: 'Videos',
+                      desc: 'Your favorite content anytime, anywhere.',
+                      cta: 'Open YouTube',
+                      bg: heroYoutubeImg,
+                      onClick: () => onNavigate('https://www.youtube.com'),
+                    },
+                    {
+                      tagL: 'Live',
+                      tagR: 'Ad-Free',
+                      brand: 'YT Music',
+                      titleA: 'Play ',
+                      titleB: 'Music',
+                      desc: 'Stream songs smoothly with screen off.',
+                      cta: 'Play Music',
+                      bg: ytMusicCardImg,
+                      onClick: () => onNavigate('https://music.youtube.com'),
+                    },
+                    {
+                      tagL: 'Fast',
+                      tagR: 'HD',
+                      brand: 'Media Saver',
+                      titleA: 'Save ',
+                      titleB: 'Media',
+                      desc: 'Download Reels, Shorts & 1000+ sites.',
+                      cta: 'Open Saver',
+                      bg: mediaSaverCardImg,
+                      onClick: () => onNavigate('https://www.youtube.com'),
+                    },
+                    {
+                      tagL: 'New',
+                      tagR: '1080p',
+                      brand: 'InstaStory',
+                      titleA: 'Create ',
+                      titleB: 'Stories',
+                      desc: 'Mix photos, add music & export HD.',
+                      cta: 'Create Story',
+                      bg: heroYoutubeImg,
+                      onClick: () => setStoryOpen(true),
+                    },
+                  ];
+                  const activeSlide = slides[heroSlideIdx % slides.length];
 
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('https://www.youtube.com')}
-                        className="group relative flex h-[86px] flex-col justify-between overflow-hidden rounded-[22px] border border-white/15 bg-gradient-to-br from-[#161922] via-[#101219] to-[#08090D] p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.97]"
+                  return (
+                    <div className="space-y-3">
+                      {/* Featured Hero Carousel Banner */}
+                      <div
+                        onClick={activeSlide.onClick}
+                        className="relative h-[142px] w-full cursor-pointer overflow-hidden rounded-[22px] border border-pink-400/40 bg-[#180A24] shadow-xl shadow-fuchsia-950/35"
                       >
-                        <div className="flex items-center justify-between">
-                          <span
-                            className="flex h-7 w-7 items-center justify-center rounded-xl text-white"
-                            style={{ backgroundColor: config.accentColor }}
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                          </span>
-                          <ChevronRight className="h-3.5 w-3.5 text-white/60 transition-transform group-hover:translate-x-0.5" />
-                        </div>
-                        <div>
-                          <div className="font-display text-[13.5px] font-bold leading-tight text-white">
-                            Media Saver
-                          </div>
-                          <div className="text-[10px] font-medium text-zinc-400">
-                            Ultra-fast downloads
-                          </div>
-                        </div>
-                      </button>
-                    </div>
-
-                    {/* Balanced 4-Column Quick Dock (Zero orphan icons!) */}
-                    <div
-                      className={`rounded-[24px] p-3.5 ${
-                        homeTemplate === 'simple'
-                          ? 'border border-zinc-900/[0.08] bg-white/80 shadow-sm backdrop-blur-xl dark:border-white/[0.09] dark:bg-[#101218]/85'
-                          : 'bg-transparent px-1'
-                      }`}
-                    >
-                      <div className="grid grid-cols-4 gap-x-2 gap-y-4">
-                        {[
-                          {
-                            id: 'instastory',
-                            label: 'InstaStory',
-                            onClick: () => setStoryOpen(true),
-                            node: (
-                              <div className="flex h-[50px] w-[50px] items-center justify-center rounded-[16px] bg-gradient-to-br from-[#FF4D2A] to-rose-600 text-white shadow-md shadow-rose-950/35">
-                                <LayoutGrid className="h-5 w-5" />
-                              </div>
-                            ),
-                          },
-                          {
-                            id: 'exam',
-                            label: 'Exam',
-                            onClick: () => onNavigate('https://www.google.com'),
-                            node: (
-                              <div className="flex h-[50px] w-[50px] items-center justify-center rounded-[16px] bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md shadow-emerald-950/25">
-                                <FileCheck2 className="h-5 w-5" />
-                              </div>
-                            ),
-                          },
-                          {
-                            id: 'youtube',
-                            label: 'YouTube',
-                            onClick: () => onNavigate('https://www.youtube.com'),
-                            node: (
-                              <SiteIcon
-                                name="YouTube"
-                                url="https://www.youtube.com"
-                                fallbackColor="#FF0000"
-                                className="h-[50px] w-[50px] rounded-[16px] border border-black/10 shadow-md dark:border-white/15"
-                              />
-                            ),
-                          },
-                          {
-                            id: 'google',
-                            label: 'Google',
-                            onClick: () => onNavigate('https://www.google.com'),
-                            node: (
-                              <SiteIcon
-                                name="Google"
-                                url="https://www.google.com"
-                                fallbackColor="#4285F4"
-                                className="h-[50px] w-[50px] rounded-[16px] border border-black/10 shadow-md dark:border-white/15"
-                              />
-                            ),
-                          },
-                          {
-                            id: 'p2p',
-                            label: 'P2P Chat',
-                            onClick: () => onNavigate('https://p2pchat-lake.vercel.app/'),
-                            node: (
-                              <div className="flex h-[50px] w-[50px] items-center justify-center rounded-[16px] bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-950/30">
-                                <MessageCircle className="h-5 w-5" />
-                              </div>
-                            ),
-                          },
-                          {
-                            id: 'translate',
-                            label: 'Translate',
-                            onClick: () => onNavigate('https://translate.google.com'),
-                            node: (
-                              <SiteIcon
-                                name="Translate"
-                                url="https://translate.google.com"
-                                fallbackColor="#2563EB"
-                                className="h-[50px] w-[50px] rounded-[16px] border border-black/10 shadow-md dark:border-white/15"
-                              />
-                            ),
-                          },
-                          {
-                            id: 'wallpaper',
-                            label: 'Themes',
-                            onClick: () => setSheet('wallpapers'),
-                            node: (
-                              <div className="flex h-[50px] w-[50px] items-center justify-center rounded-[16px] border border-zinc-900/10 bg-zinc-100 text-zinc-800 shadow-sm dark:border-white/12 dark:bg-white/[0.08] dark:text-zinc-100">
-                                <ImageIcon className="h-5 w-5" />
-                              </div>
-                            ),
-                          },
-                          {
-                            id: 'shield',
-                            label: config.adBlockEnabled ? 'Shield ON' : 'Shield',
-                            onClick: onToggleAdBlock,
-                            node: (
-                              <div
-                                className="flex h-[50px] w-[50px] items-center justify-center rounded-[16px] border shadow-sm transition-colors"
-                                style={
-                                  config.adBlockEnabled
-                                    ? {
-                                        backgroundColor: `${config.accentColor}22`,
-                                        borderColor: `${config.accentColor}66`,
-                                        color: config.accentColor,
-                                      }
-                                    : undefined
-                                }
-                              >
-                                <ShieldCheck className="h-5 w-5" />
-                              </div>
-                            ),
-                          },
-                        ].map((item) => (
+                        <img
+                          src={activeSlide.bg}
+                          alt={activeSlide.brand}
+                          className="absolute inset-0 h-full w-full object-cover"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[#0B071E]/55 to-[#09081D]/85" />
+                        <span className="absolute left-3 top-2.5 rounded-full bg-red-500/90 px-2.5 py-0.5 text-[9.5px] font-bold text-white shadow">
+                          {activeSlide.tagL}
+                        </span>
+                        <span className="absolute right-3 top-2.5 rounded-full border border-white/25 bg-violet-700/75 px-2.5 py-0.5 text-[9.5px] font-bold text-white backdrop-blur-md">
+                          {activeSlide.tagR}
+                        </span>
+                        <div className="absolute bottom-3 right-3.5 top-8 flex max-w-[190px] flex-col items-end justify-center text-right">
+                          <span className="text-[12px] font-bold text-white">{activeSlide.brand}</span>
+                          <h3 className="font-display text-[19px] font-extrabold leading-tight text-white">
+                            {activeSlide.titleA}
+                            <span className="text-pink-300">{activeSlide.titleB}</span>
+                          </h3>
+                          <p className="mt-0.5 text-[10px] leading-snug text-zinc-200">{activeSlide.desc}</p>
                           <button
-                            key={item.id}
                             type="button"
-                            onClick={item.onClick}
-                            className="group flex flex-col items-center gap-1.5 transition-transform active:scale-95"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              activeSlide.onClick();
+                            }}
+                            className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-[10.5px] font-bold text-[#181028] shadow-md transition-transform active:scale-95"
                           >
-                            <div className="transition-transform duration-150 group-hover:-translate-y-0.5">
-                              {item.node}
-                            </div>
-                            <span className="w-full truncate text-center text-[10.5px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
-                              {item.label}
-                            </span>
+                            <Play className="h-3 w-3 fill-current" />
+                            <span>{activeSlide.cta}</span>
                           </button>
-                        ))}
+                        </div>
+                        <div
+                          className="absolute bottom-2.5 left-3.5 flex items-center gap-1.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {slides.map((s, idx) => (
+                            <button
+                              key={s.brand}
+                              type="button"
+                              aria-label={`Show ${s.brand}`}
+                              onClick={() => setHeroSlideIdx(idx)}
+                              className={`h-1.5 rounded-full transition-all ${
+                                idx === heroSlideIdx % slides.length ? 'w-4 bg-white' : 'w-1.5 bg-white/45'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Flagship Duo Art Cards */}
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => onNavigate('https://music.youtube.com')}
+                          className="relative flex h-[98px] flex-col justify-between overflow-hidden rounded-[20px] border border-pink-400/50 bg-[#181028] p-3 text-left shadow-lg shadow-fuchsia-950/35 transition-transform active:scale-[0.97]"
+                        >
+                          <img src={ytMusicCardImg} alt="YT Music" className="absolute inset-0 h-full w-full object-cover" />
+                          <div className="absolute inset-0 bg-gradient-to-r from-[#0A0618]/60 via-transparent to-transparent" />
+                          <div className="relative flex items-center gap-2">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-fuchsia-600 shadow">
+                              <Music2 className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate font-display text-[13px] font-bold leading-tight text-white">YT Music</div>
+                              <div className="truncate text-[9.5px] text-zinc-200">Background audio</div>
+                            </div>
+                          </div>
+                          <span className="relative inline-flex w-fit items-center gap-1 rounded-full border border-white/30 bg-[#090A1A]/50 px-2.5 py-0.5 text-[9.5px] font-bold text-white backdrop-blur-sm">
+                            Play Now <Play className="h-2.5 w-2.5 fill-current" />
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onNavigate('https://www.youtube.com')}
+                          className="relative flex h-[98px] flex-col justify-between overflow-hidden rounded-[20px] border border-sky-400/50 bg-[#0A1328] p-3 text-left shadow-lg shadow-blue-950/35 transition-transform active:scale-[0.97]"
+                        >
+                          <img src={mediaSaverCardImg} alt="Media Saver" className="absolute inset-0 h-full w-full object-cover" />
+                          <div className="absolute inset-0 bg-gradient-to-r from-[#061124]/60 via-transparent to-transparent" />
+                          <div className="relative flex items-center gap-2">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-500 text-white shadow">
+                              <Download className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate font-display text-[13px] font-bold leading-tight text-white">Media Saver</div>
+                              <div className="truncate text-[9.5px] text-zinc-200">Download & Save</div>
+                            </div>
+                          </div>
+                          <span className="relative inline-flex w-fit items-center gap-1 rounded-full border border-white/30 bg-[#090A1A]/50 px-2.5 py-0.5 text-[9.5px] font-bold text-white backdrop-blur-sm">
+                            Download <ArrowDown className="h-2.5 w-2.5" />
+                          </span>
+                        </button>
+                      </div>
+
+                      {/* Quick Apps 4×2 Glass Panel */}
+                      <div className="rounded-[22px] border border-zinc-900/10 bg-white/85 p-3 shadow-sm backdrop-blur-xl dark:border-violet-500/35 dark:bg-[#0B0C1C]/72">
+                        <div className="mb-3 flex items-center justify-between px-1">
+                          <div className="flex items-center gap-1.5 font-display text-[13.5px] font-bold text-zinc-900 dark:text-white">
+                            <Zap className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                            <span>Quick Apps</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSheet('manageHome')}
+                            className="rounded-full border border-violet-500/30 bg-violet-600/15 px-2.5 py-0.5 text-[10px] font-bold text-violet-700 transition-colors hover:bg-violet-600/25 dark:border-purple-400/40 dark:bg-violet-600/25 dark:text-purple-100"
+                          >
+                            View All →
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-4 gap-x-2 gap-y-3.5">
+                          {[
+                            {
+                              id: 'instastory',
+                              label: 'InstaStory',
+                              onClick: () => setStoryOpen(true),
+                              node: (
+                                <div className="flex h-[48px] w-[48px] items-center justify-center rounded-[15px] bg-gradient-to-br from-orange-500 via-pink-500 to-fuchsia-600 text-white shadow-md shadow-pink-950/40">
+                                  <LayoutGrid className="h-5 w-5" />
+                                </div>
+                              ),
+                            },
+                            {
+                              id: 'exam',
+                              label: 'Exam',
+                              onClick: () => onNavigate('https://www.google.com'),
+                              node: (
+                                <div className="flex h-[48px] w-[48px] items-center justify-center rounded-[15px] bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md shadow-emerald-950/35">
+                                  <FileCheck2 className="h-5 w-5" />
+                                </div>
+                              ),
+                            },
+                            {
+                              id: 'google',
+                              label: 'Google',
+                              onClick: () => onNavigate('https://www.google.com'),
+                              node: (
+                                <SiteIcon
+                                  name="Google"
+                                  url="https://www.google.com"
+                                  fallbackColor="#4285F4"
+                                  className="h-[48px] w-[48px] rounded-[15px] border border-black/10 bg-white shadow-md dark:border-white/15"
+                                />
+                              ),
+                            },
+                            {
+                              id: 'p2p',
+                              label: 'P2P Chat',
+                              onClick: () => onNavigate('https://p2pchat-lake.vercel.app/'),
+                              node: (
+                                <div className="flex h-[48px] w-[48px] items-center justify-center rounded-[15px] bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-md shadow-indigo-950/40">
+                                  <MessageCircle className="h-5 w-5" />
+                                </div>
+                              ),
+                            },
+                            {
+                              id: 'translate',
+                              label: 'Translate',
+                              onClick: () => onNavigate('https://translate.google.com'),
+                              node: (
+                                <SiteIcon
+                                  name="Translate"
+                                  url="https://translate.google.com"
+                                  fallbackColor="#2563EB"
+                                  className="h-[48px] w-[48px] rounded-[15px] border border-black/10 shadow-md dark:border-white/15"
+                                />
+                              ),
+                            },
+                            {
+                              id: 'privacy',
+                              label: 'Privacy',
+                              onClick: onToggleAdBlock,
+                              node: (
+                                <div className={`flex h-[48px] w-[48px] items-center justify-center rounded-[15px] text-white shadow-md ${
+                                  config.adBlockEnabled
+                                    ? 'bg-gradient-to-br from-green-400 to-emerald-700 shadow-emerald-950/40'
+                                    : 'bg-gradient-to-br from-slate-500 to-slate-700'
+                                }`}>
+                                  <ShieldCheck className="h-5 w-5" />
+                                </div>
+                              ),
+                            },
+                            {
+                              id: 'themes',
+                              label: 'Themes',
+                              onClick: () => setSheet('wallpapers'),
+                              node: (
+                                <div className="flex h-[48px] w-[48px] items-center justify-center rounded-[15px] bg-gradient-to-br from-fuchsia-500 to-violet-700 text-white shadow-md shadow-purple-950/40">
+                                  <Palette className="h-5 w-5" />
+                                </div>
+                              ),
+                            },
+                            {
+                              id: 'settings',
+                              label: 'Settings',
+                              onClick: () => setSheet('settings'),
+                              node: (
+                                <div className="flex h-[48px] w-[48px] items-center justify-center rounded-[15px] bg-gradient-to-br from-slate-500 to-slate-700 text-white shadow-md">
+                                  <Settings className="h-5 w-5" />
+                                </div>
+                              ),
+                            },
+                          ].map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={item.onClick}
+                              className="group flex flex-col items-center gap-1.5 transition-transform active:scale-95"
+                            >
+                              <div className="transition-transform duration-150 group-hover:-translate-y-0.5">
+                                {item.node}
+                              </div>
+                              <span className="w-full truncate text-center text-[10.5px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-100">
+                                {item.label}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ) : (
+                  );
+                })() : (
                   /* Accounts / Spaces Deck Template */
                   <div className="space-y-3 pt-0.5">
                     {accountGroups.length === 0 ? (
@@ -3304,16 +3482,16 @@ export function MobileBrowserFrame({
           className="relative shrink-0 touch-none select-none px-3 pb-3 pt-1.5 [-webkit-touch-callout:none]"
         >
           <div className="flex items-center gap-1">
-            {/* Bare 3-Dot Site Menu — Bottom-Left, OUTSIDE the pill card, visible ONLY on webpages */}
+            {/* Bare Vertical 3-Dot Site Menu — Bottom-Left, OUTSIDE the pill card, visible ONLY on webpages */}
             {Boolean(activeTab.url) && (
               <button
                 type="button"
                 onClick={() => setSheet(sheet === 'menu' ? 'none' : 'menu')}
                 aria-label="Site options"
                 title="Site options"
-                className="flex h-10 w-8 shrink-0 items-center justify-center text-zinc-800 transition-opacity hover:opacity-75 dark:text-zinc-100"
+                className="flex h-10 w-6 shrink-0 items-center justify-center text-zinc-800 transition-opacity hover:opacity-75 dark:text-zinc-100"
               >
-                <MoreHorizontal className="h-5 w-5 rotate-90" />
+                <MoreVertical className="h-4.5 w-4.5" />
               </button>
             )}
             <div
