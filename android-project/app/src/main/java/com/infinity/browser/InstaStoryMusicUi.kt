@@ -2,6 +2,7 @@ package com.infinity.browser
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.Dialog
 import android.content.ContentUris
 import android.content.Context
@@ -29,6 +30,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -39,6 +41,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import org.json.JSONObject
@@ -123,16 +127,56 @@ object InstaStoryMusicUi {
     // 1. Instagram-Style 3-Tab Bottom Sheet Music Picker
     // -------------------------------------------------------------------------
 
+    fun isYtUpdateRequiredError(raw: String?): Boolean {
+        if (raw.isNullOrBlank()) return false
+        val msg = raw.lowercase()
+        val signals = listOf(
+            "403", "forbidden", "nsig", "signature", "player response",
+            "unable to extract", "update", "outdated", "http error 400",
+            "requested format", "format is not available", "sabr", "cipher",
+            "video unavailable", "precondition check failed"
+        )
+        return signals.any { msg.contains(it) }
+    }
+
+    fun showYtUpdateDialog(activity: Activity, onUpdated: () -> Unit) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        AlertDialog.Builder(activity)
+            .setTitle("YT Engine Update Needed")
+            .setMessage("YouTube ne player update manga hai. Neeche Update button dabao — app ke andar hi update hoke song turant chal jayega.")
+            .setPositiveButton("Update") { _, _ ->
+                Toast.makeText(activity, "Updating YT engine… please wait", Toast.LENGTH_LONG).show()
+                TurboSaverEngine.updateYtDlpEngine(activity) { success, msg ->
+                    if (activity.isFinishing || activity.isDestroyed) return@updateYtDlpEngine
+                    Toast.makeText(activity, msg, Toast.LENGTH_LONG).show()
+                    if (success) {
+                        ytStreamUrlCache.clear()
+                        onUpdated()
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     fun openPickerSheet(
         activity: Activity,
         initialTab: String = "local",
+        onPauseBackgroundAudio: () -> Unit = {},
         onSelectSong: (StorySongItem) -> Unit,
         onBrowseFileFallback: () -> Unit
     ) {
+        // Stop any background music immediately so preview audio never clashes
+        onPauseBackgroundAudio()
         val dialog = Dialog(activity, android.R.style.Theme_Translucent_NoTitleBar)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        @Suppress("DEPRECATION")
+        dialog.window?.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+        )
 
         var previewPlayer: MediaPlayer? = null
         var previewSongId: String? = null
@@ -400,6 +444,28 @@ object InstaStoryMusicUi {
         backdrop.addView(sheetFrame)
         dialog.setContentView(backdrop)
 
+        // Keep Search bar + Tabs pinned cleanly below status bar & above keyboard when IME opens
+        ViewCompat.setOnApplyWindowInsetsListener(backdrop) { v, insets ->
+            val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val sysInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val imeOpen = imeInsets.bottom > dp(activity, 80)
+            v.setPadding(0, sysInsets.top + dp(activity, 6), 0, max(imeInsets.bottom, sysInsets.bottom))
+            val sfLp = sheetFrame.layoutParams as FrameLayout.LayoutParams
+            val targetH = if (imeOpen) FrameLayout.LayoutParams.MATCH_PARENT else sheetHeight
+            if (sfLp.height != targetH) {
+                sfLp.height = targetH
+                sheetFrame.layoutParams = sfLp
+            }
+            val mbLp = miniBar.layoutParams as FrameLayout.LayoutParams
+            val targetBottom = if (imeOpen) dp(activity, 8) else dp(activity, 14)
+            if (mbLp.bottomMargin != targetBottom) {
+                mbLp.bottomMargin = targetBottom
+                miniBar.layoutParams = mbLp
+            }
+            insets
+        }
+        ViewCompat.requestApplyInsets(backdrop)
+
         lateinit var renderSongList: (List<StorySongItem>) -> Unit
 
         fun updateMiniBar() {
@@ -437,6 +503,7 @@ object InstaStoryMusicUi {
         }
 
         fun startStreamPlayback(song: StorySongItem, uriOrUrl: String, isLocal: Boolean) {
+            onPauseBackgroundAudio()
             releasePreview()
             previewSong = song
             previewSongId = song.id
@@ -524,6 +591,7 @@ object InstaStoryMusicUi {
                         startStreamPlayback(song, cachedUrl, isLocal = false)
                         return
                     }
+                    onPauseBackgroundAudio()
                     releasePreview()
                     previewSong = song
                     previewSongId = song.id
@@ -531,7 +599,7 @@ object InstaStoryMusicUi {
                     updateMiniBar()
                     renderSongList(currentDisplayedTracks)
                     Thread {
-                        val resolved = resolveYouTubeAudioUrl(activity.applicationContext, song.ytVideoId)
+                        val (resolved, errMsg) = resolveYouTubeAudioUrl(activity.applicationContext, song.ytVideoId)
                         mainHandler.post {
                             if (!dialog.isShowing || previewSongId != song.id) return@post
                             if (!resolved.isNullOrBlank()) {
@@ -542,7 +610,15 @@ object InstaStoryMusicUi {
                                 isPreviewPlaying = false
                                 updateMiniBar()
                                 renderSongList(currentDisplayedTracks)
-                                Toast.makeText(activity, "Tap song to add & trim", Toast.LENGTH_SHORT).show()
+                                if (isYtUpdateRequiredError(errMsg)) {
+                                    showYtUpdateDialog(activity) {
+                                        if (dialog.isShowing) {
+                                            togglePreview(song)
+                                        }
+                                    }
+                                } else {
+                                    Toast.makeText(activity, "Tap → below to add & trim", Toast.LENGTH_SHORT).show()
+                                }
                             }
                         }
                     }.start()
@@ -555,6 +631,7 @@ object InstaStoryMusicUi {
         }
         miniUseBtn.setOnClickListener {
             val s = previewSong ?: return@setOnClickListener
+            onPauseBackgroundAudio()
             releasePreview()
             dialog.dismiss()
             onSelectSong(s)
@@ -581,11 +658,9 @@ object InstaStoryMusicUi {
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     ).apply { bottomMargin = dp(activity, 2) }
-                    // Tap anywhere on row (outside Play button) -> USE THIS SONG
+                    // Tap anywhere on the song row -> play/pause preview (use bottom → button to add!)
                     setOnClickListener {
-                        releasePreview()
-                        dialog.dismiss()
-                        onSelectSong(song)
+                        togglePreview(song)
                     }
                 }
 
@@ -731,7 +806,7 @@ object InstaStoryMusicUi {
                         if (filtered.isEmpty()) {
                             showStatus("No local songs found on phone")
                         } else {
-                            showStatus("${filtered.size} songs · Tap ▶ to listen · Tap song to use")
+                            showStatus("${filtered.size} songs · Tap any song to listen · Tap → below to add")
                         }
                         renderSongList(filtered)
                     }
@@ -743,7 +818,7 @@ object InstaStoryMusicUi {
                 }
                 showStatus(
                     if (filtered.isEmpty()) "No matching local songs"
-                    else "${filtered.size} songs · Tap ▶ to listen · Tap song to use"
+                    else "${filtered.size} songs · Tap any song to listen · Tap → below to add"
                 )
                 renderSongList(filtered)
             }
@@ -770,7 +845,7 @@ object InstaStoryMusicUi {
                     if (items.isEmpty()) {
                         showStatus(err?.takeIf { it.isNotBlank() } ?: "No songs found")
                     } else {
-                        showStatus("Tap ▶ to listen · Tap song to use & trim")
+                        showStatus("Tap any song to listen · Tap → below to add")
                     }
                     renderSongList(items)
                 }
@@ -793,7 +868,7 @@ object InstaStoryMusicUi {
                     if (items.isEmpty()) {
                         showStatus("No free previews found · Try another search")
                     } else {
-                        showStatus("Instant 30s free preview · Tap ▶ to listen · Tap song to use")
+                        showStatus("Instant 30s free preview · Tap any song to listen · Tap → below to add")
                     }
                     renderSongList(items)
                 }
@@ -1430,19 +1505,20 @@ object InstaStoryMusicUi {
         }
     }
 
-    private fun resolveYouTubeAudioUrl(appContext: Context, videoId: String): String? {
-        if (videoId.isBlank()) return null
+    private fun resolveYouTubeAudioUrl(appContext: Context, videoId: String): Pair<String?, String?> {
+        if (videoId.isBlank()) return null to null
         return try {
-            if (!TurboSaverEngine.ensureYtDlpReady(appContext)) return null
+            if (!TurboSaverEngine.ensureYtDlpReady(appContext)) return null to "Audio engine init failed"
             val request = YoutubeDLRequest("https://www.youtube.com/watch?v=$videoId").apply {
                 addOption("--no-playlist")
                 addOption("-f", "bestaudio[ext=m4a]/bestaudio")
                 addOption("-g")
             }
             val resp = YoutubeDL.getInstance().execute(request, "story_prev_${System.currentTimeMillis()}") { _, _, _ -> }
-            resp.out?.lineSequence()?.firstOrNull { it.trim().startsWith("http") }?.trim()
-        } catch (_: Exception) {
-            null
+            val url = resp.out?.lineSequence()?.firstOrNull { it.trim().startsWith("http") }?.trim()
+            if (!url.isNullOrBlank()) url to null else null to resp.err
+        } catch (e: Exception) {
+            null to e.message
         }
     }
 

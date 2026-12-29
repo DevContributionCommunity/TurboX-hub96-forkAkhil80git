@@ -448,6 +448,12 @@ class MainActivity : AppCompatActivity() {
             onPickAudio = {
                 storyAudioPickerLauncher.launch("audio/*")
             },
+            onPauseBackgroundAudio = {
+                if (::ytMusicController.isInitialized) {
+                    ytMusicController.stopPlayback()
+                }
+                stopBackgroundService()
+            },
             onVisibilityChanged = {
                 val idx = tabManager.findBuiltInAppTabIndex(BrowserStore.APP_URI_INSTA_STORY)
                 if (idx in tabManager.tabs.indices && !instaStoryController.isOpen) {
@@ -724,11 +730,7 @@ class MainActivity : AppCompatActivity() {
             setColor(accentColor)
         }
 
-        btnPageMenu.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(Color.parseColor("#A60B0F17"))
-            setStroke(dp(1), Color.parseColor("#4DFFFFFF"))
-        }
+        btnPageMenu.background = null
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -2650,6 +2652,7 @@ class MainActivity : AppCompatActivity() {
         appWallpaperScrim.visibility = if (showWallpaper) View.VISIBLE else View.GONE
         btnReload.visibility = if (showWeb && !overlayCovering) View.VISIBLE else View.GONE
         btnPageMenu.visibility = if (showWeb && !overlayCovering) View.VISIBLE else View.GONE
+        btnPageMenu.setColorFilter(uiTextPrimary())
         if (::ytMusicController.isInitialized) {
             if (overlayCovering) {
                 findViewById<FrameLayout>(R.id.musicMiniPlayerContainer).visibility = View.GONE
@@ -2657,7 +2660,6 @@ class MainActivity : AppCompatActivity() {
                 ytMusicController.updateExternalMiniPlayer()
             }
         }
-        if (showWeb) btnPageMenu.bringToFront()
 
         val displayHost = if (showWeb) {
             FaviconLoader.hostOf(active?.url.orEmpty()).ifBlank { active?.url.orEmpty() }
@@ -3446,11 +3448,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 1. Instant Home Command Search Bar Trigger
+        // 1. Real Working Home Command Search Bar (mirrors live into bottom bar & searches directly!)
         val searchBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), 0, dp(14), 0)
+            setPadding(dp(14), 0, dp(8), 0)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(18).toFloat()
@@ -3471,40 +3473,79 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(46)
             ).apply { bottomMargin = dp(12) }
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                urlInput.requestFocus()
-                urlInput.setSelection(urlInput.text?.length ?: 0)
-                val imm = getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
-                imm?.showSoftInput(urlInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
-            }
         }
         val searchIcon = ImageView(this).apply {
             setImageResource(R.drawable.ic_nav_search)
             setColorFilter(accentColor)
             layoutParams = LinearLayout.LayoutParams(dp(17), dp(17)).apply { marginEnd = dp(10) }
         }
-        val searchPlaceholder = TextView(this).apply {
-            text = "Search or enter URL…"
+        val homeSearchInput = EditText(this).apply {
+            hint = "Search or enter URL…"
+            setTextColor(labelColor)
+            setHintTextColor(subColor)
             textSize = 13f
-            setTextColor(subColor)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            background = null
+            setSingleLine(true)
+            maxLines = 1
+            imeOptions = EditorInfo.IME_ACTION_GO
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    if (hasFocus() && !urlInput.hasFocus()) {
+                        urlInput.setText(s?.toString().orEmpty())
+                    }
+                }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+        }
+        fun submitHomeSearch() {
+            val query = homeSearchInput.text?.toString()?.trim().orEmpty()
+            if (query.isEmpty()) {
+                homeSearchInput.requestFocus()
+                showSoftKeyboard()
+                return
+            }
+            urlInput.setText(query)
+            homeSearchInput.setText("")
+            homeSearchInput.clearFocus()
+            hideSoftKeyboard()
+            navigateActiveTab(query)
+        }
+        homeSearchInput.setOnEditorActionListener { _, actionId, event ->
+            val isGo = actionId == EditorInfo.IME_ACTION_GO ||
+                actionId == EditorInfo.IME_ACTION_SEARCH ||
+                actionId == EditorInfo.IME_ACTION_DONE ||
+                (event?.keyCode == android.view.KeyEvent.KEYCODE_ENTER && event.action == android.view.KeyEvent.ACTION_DOWN)
+            if (isGo) {
+                submitHomeSearch()
+                true
+            } else {
+                false
+            }
         }
         val searchBadge = TextView(this).apply {
             text = "GO"
             textSize = 10f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(accentColor)
-            setPadding(dp(8), dp(3), dp(8), dp(3))
+            setPadding(dp(11), dp(6), dp(11), dp(6))
+            isClickable = true
+            isFocusable = true
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(999).toFloat()
                 setColor(Color.parseColor("#22FF4D2A"))
             }
+            setOnClickListener { submitHomeSearch() }
+        }
+        searchBar.setOnClickListener {
+            homeSearchInput.requestFocus()
+            showSoftKeyboard()
         }
         searchBar.addView(searchIcon)
-        searchBar.addView(searchPlaceholder)
+        searchBar.addView(homeSearchInput)
         searchBar.addView(searchBadge)
         rootWrap.addView(searchBar)
 

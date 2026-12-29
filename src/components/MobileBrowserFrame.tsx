@@ -826,18 +826,35 @@ export function MobileBrowserFrame({
                   </p>
                 </div>
 
-                {/* Instant Home Command Search Trigger */}
-                <button
-                  type="button"
-                  onClick={() => addressInputRef.current?.focus()}
-                  className="flex h-11 w-full items-center gap-2.5 rounded-2xl border border-zinc-900/10 bg-white/85 px-3.5 text-left text-[12.5px] text-zinc-500 shadow-sm backdrop-blur-md transition-all hover:border-zinc-900/20 active:scale-[0.985] dark:border-white/[0.1] dark:bg-white/[0.06] dark:text-zinc-400 dark:hover:border-white/[0.2]"
+                {/* Real Working Home Command Search Bar */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const q = addressDraft.trim();
+                    if (!q) {
+                      addressInputRef.current?.focus();
+                      return;
+                    }
+                    onNavigate(q);
+                  }}
+                  className="flex h-11 w-full items-center gap-2 rounded-2xl border border-zinc-900/10 bg-white/85 pl-3.5 pr-2 text-left text-[12.5px] text-zinc-900 shadow-sm backdrop-blur-md transition-all focus-within:border-zinc-900/25 dark:border-white/[0.1] dark:bg-white/[0.06] dark:text-white dark:focus-within:border-white/[0.25]"
                 >
                   <Search className="h-3.5 w-3.5 shrink-0" style={accentStyle} />
-                  <span className="truncate flex-1">
-                    Search {SEARCH_ENGINES[config.searchEngine].name} or enter URL…
-                  </span>
-                  <span className="font-mono text-[10px] text-zinc-400 dark:text-zinc-500">⌘K</span>
-                </button>
+                  <input
+                    type="text"
+                    value={addressDraft}
+                    onChange={(e) => setAddressDraft(e.target.value)}
+                    placeholder={`Search ${SEARCH_ENGINES[config.searchEngine].name} or enter URL…`}
+                    className="min-w-0 flex-1 bg-transparent text-[12.5px] text-zinc-900 outline-none placeholder:text-zinc-500 dark:text-white dark:placeholder:text-zinc-400"
+                  />
+                  <button
+                    type="submit"
+                    style={{ color: config.accentColor }}
+                    className="shrink-0 rounded-full bg-[#FF4D2A]/15 px-2.5 py-1 text-[10px] font-bold"
+                  >
+                    GO
+                  </button>
+                </form>
 
                 {/* Home Screen Content — Next-Gen Bento Launcher (DEFAULT: simple) */}
                 {homeTemplate !== 'accounts' ? (
@@ -1364,16 +1381,6 @@ export function MobileBrowserFrame({
             <div className="space-y-4 pt-1">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  {/* Tiny Subtle Floating 3-Dot Site Menu — Top-Left, visible ONLY when a website/app is open */}
-                  <button
-                    type="button"
-                    onClick={() => setSheet(sheet === 'menu' ? 'none' : 'menu')}
-                    aria-label="Site options"
-                    title="Site options"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-[#0A0B0F]/85 text-white shadow-sm backdrop-blur-md transition-colors hover:bg-black"
-                  >
-                    <MoreHorizontal className="h-4 w-4" />
-                  </button>
                   <div className="flex min-w-0 items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
                     <Globe className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate font-mono">{getDisplayHost(activeTab.url)}</span>
@@ -3296,13 +3303,26 @@ export function MobileBrowserFrame({
           onClickCapture={handleDockClickCapture}
           className="relative shrink-0 touch-none select-none px-3 pb-3 pt-1.5 [-webkit-touch-callout:none]"
         >
-          <div
-            className={`relative flex h-14 items-center gap-1.5 overflow-hidden rounded-[28px] border px-2 shadow-xl backdrop-blur-2xl transition-colors ${
-              activeTab.isIncognito
-                ? 'border-violet-500/40 bg-violet-950/90 text-white shadow-black/50'
-                : 'border-zinc-900/10 bg-white/85 text-zinc-950 shadow-zinc-950/15 dark:border-white/[0.12] dark:bg-[#11131A]/88 dark:text-zinc-100 dark:shadow-black/60'
-            }`}
-          >
+          <div className="flex items-center gap-1">
+            {/* Bare 3-Dot Site Menu — Bottom-Left, OUTSIDE the pill card, visible ONLY on webpages */}
+            {Boolean(activeTab.url) && (
+              <button
+                type="button"
+                onClick={() => setSheet(sheet === 'menu' ? 'none' : 'menu')}
+                aria-label="Site options"
+                title="Site options"
+                className="flex h-10 w-8 shrink-0 items-center justify-center text-zinc-800 transition-opacity hover:opacity-75 dark:text-zinc-100"
+              >
+                <MoreHorizontal className="h-5 w-5 rotate-90" />
+              </button>
+            )}
+            <div
+              className={`relative flex h-14 min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-[28px] border px-2 shadow-xl backdrop-blur-2xl transition-colors ${
+                activeTab.isIncognito
+                  ? 'border-violet-500/40 bg-violet-950/90 text-white shadow-black/50'
+                  : 'border-zinc-900/10 bg-white/85 text-zinc-950 shadow-zinc-950/15 dark:border-white/[0.12] dark:bg-[#11131A]/88 dark:text-zinc-100 dark:shadow-black/60'
+              }`}
+            >
             {/* Slim charging progress bar across top edge of dock during 0.25s hold */}
             <div
               className="pointer-events-none absolute left-4 right-4 top-0 h-[2.5px] origin-left rounded-full"
@@ -3395,6 +3415,7 @@ export function MobileBrowserFrame({
             >
               <Home className="h-4.5 w-4.5" />
             </button>
+            </div>
           </div>
         </div>
       </div>

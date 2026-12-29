@@ -75,6 +75,7 @@ class InstaStoryController(
     private val overlayRoot: FrameLayout,
     private val onPickMedia: () -> Unit,
     private val onPickAudio: () -> Unit,
+    private val onPauseBackgroundAudio: () -> Unit = {},
     private val onVisibilityChanged: () -> Unit
 ) {
 
@@ -2091,9 +2092,15 @@ class InstaStoryController(
     }
 
     private fun openStoryMusicPicker() {
+        pauseAllPlayback()
+        onPauseBackgroundAudio()
         InstaStoryMusicUi.openPickerSheet(
             activity = activity,
             initialTab = "local",
+            onPauseBackgroundAudio = {
+                pauseAllPlayback()
+                onPauseBackgroundAudio()
+            },
             onSelectSong = { song -> handlePickedStorySong(song) },
             onBrowseFileFallback = { onPickAudio() }
         )
@@ -2320,10 +2327,17 @@ class InstaStoryController(
                 }
             } catch (e: Exception) {
                 try { downloadedFile?.delete() } catch (_: Exception) {}
+                val errMsg = e.message.orEmpty()
                 activity.runOnUiThread {
                     isFetchingOnlineMusic = false
                     if (built) renderDrawer()
-                    Toast.makeText(activity, "Song fetch failed: ${e.message ?: "Try again"}", Toast.LENGTH_LONG).show()
+                    if (InstaStoryMusicUi.isYtUpdateRequiredError(errMsg)) {
+                        InstaStoryMusicUi.showYtUpdateDialog(activity) {
+                            downloadAndAttachOnlineTrack(track)
+                        }
+                    } else {
+                        Toast.makeText(activity, "Song fetch failed: ${errMsg.ifBlank { "Try again" }}", Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }.start()

@@ -52,22 +52,6 @@
                 android:layout_height="match_parent"
                 android:visibility="gone" />
 
-            <!-- Tiny Subtle Floating 3-Dot Site Menu (Top-Left, visible ONLY when a website/app is open) -->
-            <ImageButton
-                android:id="@+id/btnPageMenu"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:layout_gravity="top|start"
-                android:layout_marginStart="10dp"
-                android:layout_marginTop="10dp"
-                android:contentDescription="Site options"
-                android:elevation="8dp"
-                android:padding="7dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_nav_menu"
-                android:tint="#FFFFFF"
-                android:visibility="gone" />
-
             <!-- Modern Grouped Account Spaces Home Screen -->
             <ScrollView
                 android:id="@+id/homeScreen"
@@ -288,113 +272,138 @@
             android:paddingEnd="12dp"
             android:paddingBottom="12dp">
 
-            <FrameLayout
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content">
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-                <LinearLayout
-                    android:id="@+id/bottomBar"
-                    android:layout_width="match_parent"
-                    android:layout_height="56dp"
-                    android:elevation="10dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="6dp"
-                    android:paddingEnd="6dp">
+                <!-- Bare 3-Dot Site Menu (Bottom-Left, OUTSIDE the pill card, visible ONLY on webpages) -->
+                <ImageButton
+                    android:id="@+id/btnPageMenu"
+                    android:layout_width="34dp"
+                    android:layout_height="44dp"
+                    android:layout_marginEnd="4dp"
+                    android:background="@android:color/transparent"
+                    android:contentDescription="Site options"
+                    android:paddingStart="4dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="4dp"
+                    android:paddingBottom="10dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_nav_menu"
+                    android:tint="@color/tb_text_primary"
+                    android:visibility="gone" />
 
-                    <!-- Tab Count Switcher (Left · Tap OR hold anywhere on dock 0.25s) -->
-                    <Button
-                        android:id="@+id/btnTabs"
-                        style="?attr/borderlessButtonStyle"
-                        android:layout_width="30dp"
-                        android:layout_height="30dp"
-                        android:layout_marginStart="6dp"
-                        android:layout_marginEnd="4dp"
-                        android:minWidth="0dp"
-                        android:minHeight="0dp"
-                        android:padding="0dp"
-                        android:text="1"
-                        android:textColor="@color/tb_text_primary"
-                        android:textSize="11.5sp"
-                        android:textStyle="bold" />
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1">
 
-                    <!-- Center Unified Search / URL Omnibox -->
                     <LinearLayout
-                        android:id="@+id/urlInputContainer"
-                        android:layout_width="0dp"
-                        android:layout_height="40dp"
-                        android:layout_marginStart="6dp"
-                        android:layout_marginEnd="4dp"
-                        android:layout_weight="1"
+                        android:id="@+id/bottomBar"
+                        android:layout_width="match_parent"
+                        android:layout_height="56dp"
+                        android:elevation="10dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="4dp">
+                        android:paddingStart="6dp"
+                        android:paddingEnd="6dp">
 
-                        <ImageView
-                            android:id="@+id/urlSearchIcon"
-                            android:layout_width="16dp"
-                            android:layout_height="16dp"
-                            android:layout_marginEnd="8dp"
-                            android:alpha="0.65"
-                            android:contentDescription="@null"
-                            android:src="@drawable/ic_nav_search"
-                            android:tint="@color/tb_text_secondary" />
-
-                        <EditText
-                            android:id="@+id/urlInput"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:background="@null"
-                            android:hint="@string/url_hint"
-                            android:imeOptions="actionGo"
-                            android:inputType="textUri"
-                            android:maxLines="1"
-                            android:singleLine="true"
+                        <!-- Tab Count Switcher (Left · Tap OR hold anywhere on dock 0.25s) -->
+                        <Button
+                            android:id="@+id/btnTabs"
+                            style="?attr/borderlessButtonStyle"
+                            android:layout_width="30dp"
+                            android:layout_height="30dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_marginEnd="4dp"
+                            android:minWidth="0dp"
+                            android:minHeight="0dp"
+                            android:padding="0dp"
+                            android:text="1"
                             android:textColor="@color/tb_text_primary"
-                            android:textColorHint="@color/tb_text_secondary"
-                            android:textSize="13.5sp" />
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
 
+                        <!-- Center Unified Search / URL Omnibox -->
+                        <LinearLayout
+                            android:id="@+id/urlInputContainer"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="4dp">
+
+                            <ImageView
+                                android:id="@+id/urlSearchIcon"
+                                android:layout_width="16dp"
+                                android:layout_height="16dp"
+                                android:layout_marginEnd="8dp"
+                                android:alpha="0.65"
+                                android:contentDescription="@null"
+                                android:src="@drawable/ic_nav_search"
+                                android:tint="@color/tb_text_secondary" />
+
+                            <EditText
+                                android:id="@+id/urlInput"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:background="@null"
+                                android:hint="@string/url_hint"
+                                android:imeOptions="actionGo"
+                                android:inputType="textUri"
+                                android:maxLines="1"
+                                android:singleLine="true"
+                                android:textColor="@color/tb_text_primary"
+                                android:textColorHint="@color/tb_text_secondary"
+                                android:textSize="13.5sp" />
+
+                            <ImageButton
+                                android:id="@+id/btnReload"
+                                android:layout_width="34dp"
+                                android:layout_height="34dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="Refresh"
+                                android:padding="8dp"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/ic_nav_refresh"
+                                android:tint="@color/tb_text_secondary"
+                                android:visibility="gone" />
+                        </LinearLayout>
+
+                        <!-- Home Button (Right) -->
                         <ImageButton
-                            android:id="@+id/btnReload"
-                            android:layout_width="34dp"
-                            android:layout_height="34dp"
+                            android:id="@+id/btnHome"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
-                            android:contentDescription="Refresh"
-                            android:padding="8dp"
+                            android:contentDescription="Home"
+                            android:padding="9dp"
                             android:scaleType="fitCenter"
-                            android:src="@drawable/ic_nav_refresh"
-                            android:tint="@color/tb_text_secondary"
-                            android:visibility="gone" />
+                            android:src="@drawable/ic_nav_home"
+                            android:tint="@color/tb_text_primary" />
                     </LinearLayout>
 
-                    <!-- Home Button (Right) -->
-                    <ImageButton
-                        android:id="@+id/btnHome"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="Home"
-                        android:padding="9dp"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_nav_home"
-                        android:tint="@color/tb_text_primary" />
-                </LinearLayout>
-
-                <!-- Slim charging bar filling smoothly during 0.25s hold anywhere on bottom dock -->
-                <View
-                    android:id="@+id/dockHoldProgress"
-                    android:layout_width="match_parent"
-                    android:layout_height="3dp"
-                    android:layout_gravity="top|start"
-                    android:layout_marginStart="20dp"
-                    android:layout_marginEnd="20dp"
-                    android:alpha="0"
-                    android:background="@color/tb_accent"
-                    android:elevation="12dp"
-                    android:scaleX="0" />
-            </FrameLayout>
+                    <!-- Slim charging bar filling smoothly during 0.25s hold anywhere on bottom dock -->
+                    <View
+                        android:id="@+id/dockHoldProgress"
+                        android:layout_width="match_parent"
+                        android:layout_height="3dp"
+                        android:layout_gravity="top|start"
+                        android:layout_marginStart="20dp"
+                        android:layout_marginEnd="20dp"
+                        android:alpha="0"
+                        android:background="@color/tb_accent"
+                        android:elevation="12dp"
+                        android:scaleX="0" />
+                </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 
